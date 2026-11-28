@@ -31,7 +31,7 @@ class RefreshService(
             .orElseThrow {
                 InvalidCredentialsException("Invalid or expired refresh token")
             }
-        sessionRepository.save(session)
+
 
         if (
             session.revoked ||
@@ -51,8 +51,7 @@ class RefreshService(
             .plusMillis(jwtProperties.refreshTokenExpiration)
 
 
-        println("Updated session ID: ${session.sessionId}")
-        println("New stored hash: ${session.token.take(12)}")
+
         sessionRepository.save(session)
 
         val newAccessToken = jwtService.generateAccessToken(
