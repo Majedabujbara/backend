@@ -109,4 +109,18 @@ class GlobalExceptionHandler {
             .status(HttpStatus.NOT_FOUND)
             .body(response)
     }
+
+    @ExceptionHandler(CafeteriaNotFoundException::class)
+    fun handleCafeteriaNotFound(
+        exception: CafeteriaNotFoundException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Cafeteria not found"
+        )
+
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(response)
+    }
 }

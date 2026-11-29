@@ -55,6 +55,11 @@ class SecurityConfig(
                     "/api/auth/login",
                     "/api/auth/refresh"
                 ).permitAll()
+
+                auth.requestMatchers(HttpMethod.POST, "/api/cafeterias").hasRole("ADMIN")
+                auth.requestMatchers(HttpMethod.PUT, "/api/cafeterias/**").hasRole("ADMIN")
+                auth.requestMatchers(HttpMethod.DELETE, "/api/cafeterias/**").hasRole("ADMIN")
+
                 auth.requestMatchers("/api/roles/**").hasRole("ADMIN")
                 auth.anyRequest().authenticated()
             }
