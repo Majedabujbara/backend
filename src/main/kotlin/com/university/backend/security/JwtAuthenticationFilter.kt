@@ -83,9 +83,17 @@ class JwtAuthenticationFilter(
                 }
 
                 // 6. Set authentication
+                val authenticatedUser = JwtAuthenticatedUser(
+                    userId = person.id
+                        ?: throw IllegalStateException("User ID is missing"),
+                    email = person.email,
+                    role = roleName ?: "",
+                    cafeteriaId = person.cafeteria?.cafeteriaId
+                )
+
                 val authentication =
                     UsernamePasswordAuthenticationToken(
-                        email,
+                        authenticatedUser,
                         null,
                         authorities
                     )
