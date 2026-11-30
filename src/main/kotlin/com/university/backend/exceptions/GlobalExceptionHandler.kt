@@ -8,6 +8,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.server.ResponseStatusException
 import jakarta.validation.ConstraintViolationException
 import org.springframework.security.access.AccessDeniedException
 
@@ -139,6 +140,18 @@ class GlobalExceptionHandler {
             .status(HttpStatus.NOT_FOUND)
             .body(response)
     }
+    // Handle response status exceptions
+    @ExceptionHandler(ResponseStatusException::class)
+    fun handleResponseStatusException(
+        exception: ResponseStatusException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        val response = ApiErrorResponse(
+            message = exception.reason ?: "Request failed"
+        )
+
+        return ResponseEntity
+            .status(exception.statusCode)
 
     // Handle assigning a non-employee user to a cafeteria (400)
     @ExceptionHandler(InvalidEmployeeRoleException::class)
