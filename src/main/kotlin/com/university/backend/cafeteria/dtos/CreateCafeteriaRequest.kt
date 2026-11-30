@@ -9,15 +9,15 @@ data class CreateCafeteriaRequest(
     @field:NotBlank(message = "Cafeteria name is required")
     @field:Size(min = 2, max = 100, message = "Cafeteria name must be between 2 and 100 characters")
     @field:Pattern(
-        regexp = "^(?=.*\\p{L})[\\p{L}\\p{N}][\\p{L}\\p{N} .,'&()\\-]{0,98}[\\p{L}\\p{N}]$",
-        message = "Cafeteria name contains invalid characters"
+        regexp = "^[A-Za-z\\u0600-\\u06FF]+(?: [A-Za-z\\u0600-\\u06FF]+)*$",
+        message = "Cafeteria name must contain letters only with a single space between words"
     )
     val name: String,
 
     @field:NotBlank(message = "Cafeteria phone is required")
     @field:Pattern(
-        regexp = "^(?=.*[1-9])\\+?[0-9]{10,15}$",
-        message = "Phone number must contain 10 to 15 digits and cannot be all zeros"
+        regexp = "^07[789]\\d{7}$",
+        message = "Phone number must be a valid 10-digit number starting with 077, 078, or 079"
     )
     val phone: String
 )

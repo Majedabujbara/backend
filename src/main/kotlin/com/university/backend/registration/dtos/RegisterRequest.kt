@@ -1,16 +1,16 @@
 package com.university.backend.registration.dtos
 
+import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
-import jakarta.validation.constraints.Email
-import jakarta.validation.constraints.NotBlank
+
 data class RegisterRequest(
 
-    @field:NotBlank(message = "Full name is required") //@field:NotBlank: the same def between !isEmpty and IsNotBlank
-    @field:Size(max = 75, message = "Full name must not exceed 75 characters")
+    @field:NotBlank(message = "Full name is required")
+    @field:Size(min = 5, max = 75, message = "Full name must be between 5 and 75 characters")
     @field:Pattern(
-        regexp = "^[A-Za-z\\u0600-\\u06FF]+(?: [A-Za-z\\u0600-\\u06FF]+)*$",
-        message = "Full name must contain letters only without numbers or special characters"
+        regexp = "^[A-Za-z\\u0600-\\u06FF]{2,}(?: [A-Za-z\\u0600-\\u06FF]{2,})+$",
+        message = "Full name must include at least first and last name (at least 2 letters each, letters only, separated by a single space)"
     )
     val fullName: String,
 
@@ -24,14 +24,16 @@ data class RegisterRequest(
 
     @field:NotBlank(message = "Email is required")
     @field:Size(max = 150, message = "Email must not exceed 150 characters")
-    @field:Email(message = "Please provide a valid email address")
-    @field:Email(message = "Please provide a valid email address")
+    @field:Pattern(
+        regexp = "^[a-z0-9]{3,}@(?:gmail\\.com|yahoo\\.com|outlook\\.com|hotmail\\.com|[a-z0-9-]+\\.edu(?:\\.[a-z]{2,3})?)$",
+        message = "Email must have at least 3 lowercase letters/digits before @ (no uppercase, spaces, or special characters) and use a valid customer domain"
+    )
     val email: String,
 
     @field:NotBlank(message = "Password is required")
     @field:Pattern(
-        regexp = "^(?=.*[A-Z])(?=.*\\d)(?=.*[#@$%]).{8,}$",
-        message = "Password must be at least 8 characters, include at least 1 uppercase letter,1 digit,and 1 special character"
+        regexp = "^(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*_`?]).{8,}$",
+        message = "Password must be at least 8 characters, include at least 1 uppercase letter, 1 digit, and 1 special character"
     )
     val password: String
 )

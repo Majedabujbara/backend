@@ -1,10 +1,10 @@
-
 package com.university.backend.cafeteria
 
-import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
+import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.security.CurrentUserProvider
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -99,6 +99,14 @@ class CafeteriaService(
     @Transactional
     fun deleteCafeteria(id: Int) {
         val cafeteria = getCafeteriaById(id)
-        cafeteriaRepository.delete(cafeteria)
+        try {
+            cafeteriaRepository.delete(cafeteria)
+            cafeteriaRepository.flush()
+        } catch (ex: DataIntegrityViolationException) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cannot delete cafeteria because employees are assigned to it"
+            )
+        }
     }
 }

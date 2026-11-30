@@ -1,23 +1,20 @@
 package com.university.backend.exceptions
 
 import io.jsonwebtoken.JwtException
+import jakarta.validation.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.server.ResponseStatusException
-import jakarta.validation.ConstraintViolationException
-import org.springframework.security.access.AccessDeniedException
 
 data class ApiErrorResponse(
-
     val message: String,
-
     val errors: Map<String, String>? = null
-
 )
 
 @RestControllerAdvice
@@ -28,11 +25,9 @@ class GlobalExceptionHandler {
     fun handleDuplicateEmail(
         exception: EmailAlreadyExistsException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = exception.message ?: "Email already exists"
         )
-
         return ResponseEntity
             .status(HttpStatus.CONFLICT)
             .body(response)
@@ -43,17 +38,13 @@ class GlobalExceptionHandler {
     fun handleValidationException(
         exception: MethodArgumentNotValidException
     ): ResponseEntity<ApiErrorResponse> {
-
-
         val errors = exception.bindingResult.fieldErrors.associate {
             it.field to (it.defaultMessage ?: "Invalid value")
         }
-
         val response = ApiErrorResponse(
             message = "Validation failed",
             errors = errors
         )
-
         return ResponseEntity
             .badRequest()
             .body(response)
@@ -64,7 +55,6 @@ class GlobalExceptionHandler {
     fun handleInvalidJson(
         exception: HttpMessageNotReadableException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = "Invalid or malformed request body"
         )
@@ -77,15 +67,14 @@ class GlobalExceptionHandler {
     fun handleDatabaseConstraintViolation(
         exception: DataIntegrityViolationException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = "The request conflicts with existing database data"
         )
-
         return ResponseEntity
             .status(HttpStatus.CONFLICT)
             .body(response)
     }
+
     // Handle invalid login credentials
     @ExceptionHandler(value = [InvalidCredentialsException::class])
     open fun handleInvalidCredentials(
@@ -99,16 +88,13 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-
     @ExceptionHandler(UserNotFoundException::class)
     fun handleUserNotFound(
         exception: UserNotFoundException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = exception.message ?: "User not found"
         )
-
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(response)
@@ -118,11 +104,9 @@ class GlobalExceptionHandler {
     fun handleJwtException(
         exception: JwtException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = "Invalid or expired token"
         )
-
         return ResponseEntity
             .status(HttpStatus.UNAUTHORIZED)
             .body(response)
@@ -140,18 +124,19 @@ class GlobalExceptionHandler {
             .status(HttpStatus.NOT_FOUND)
             .body(response)
     }
+
     // Handle response status exceptions
     @ExceptionHandler(ResponseStatusException::class)
     fun handleResponseStatusException(
         exception: ResponseStatusException
     ): ResponseEntity<ApiErrorResponse> {
-
         val response = ApiErrorResponse(
             message = exception.reason ?: "Request failed"
         )
-
         return ResponseEntity
             .status(exception.statusCode)
+            .body(response)
+    }
 
     // Handle assigning a non-employee user to a cafeteria (400)
     @ExceptionHandler(InvalidEmployeeRoleException::class)
