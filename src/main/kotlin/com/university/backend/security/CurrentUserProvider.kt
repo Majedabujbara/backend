@@ -5,28 +5,37 @@ import org.springframework.security.authentication.AuthenticationCredentialsNotF
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
 
-/** Gives any bean the user ID, role and cafeteria ID of the current request's user. */
 interface CurrentUserProvider {
 
-    /** The signed-in user, or null when the request has no valid token. */
     fun currentUserOrNull(): AuthenticatedUser?
 
-    /** The signed-in user; throws (-> 401) when the request has no valid token. */
     fun currentUser(): AuthenticatedUser =
         currentUserOrNull()
-            ?: throw AuthenticationCredentialsNotFoundException("No authenticated user")
+            ?: throw AuthenticationCredentialsNotFoundException(
+                "No authenticated user"
+            )
 
-    val userId: Long get() = currentUser().userId
-    val role: String get() = currentUser().role
-    val cafeteriaId: Int? get() = currentUser().cafeteriaId
+    val userId: Long
+        get() = currentUser().userId
 
-    /** Cafeteria of the current user; throws (-> 403) if they have none (e.g. a customer). */
+    val role: String
+        get() = currentUser().role
+
+    val cafeteriaId: Int?
+        get() = currentUser().cafeteriaId
+
     fun requireCafeteriaId(): Int =
-        cafeteriaId ?: throw AccessDeniedException("User is not assigned to a cafeteria")
+        cafeteriaId
+            ?: throw AccessDeniedException(
+                "User is not assigned to a cafeteria"
+            )
 }
 
 @Component
 class SecurityContextCurrentUserProvider : CurrentUserProvider {
+
     override fun currentUserOrNull(): AuthenticatedUser? =
-        SecurityContextHolder.getContext().authentication?.principal as? AuthenticatedUser
+        SecurityContextHolder.getContext()
+            .authentication
+            ?.principal as? AuthenticatedUser
 }
