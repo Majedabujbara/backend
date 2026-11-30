@@ -37,8 +37,7 @@ open class EmployeeAssignmentService(
             ?: throw IllegalArgumentException("cafeteriaId is required")
 
         val cafeteria = cafeteriaRepository.findById(targetCafeteriaId)
-            .orElseThrow { CafeteriaNotFoundException(targetCafeteriaId.toLong()) }
-
+            .orElseThrow { CafeteriaNotFoundException("Cafeteria not found with id: $targetCafeteriaId") }
         person.cafeteria = cafeteria
         val updated = personRepository.save(person)
         return updated.toEmployeeResponse()
