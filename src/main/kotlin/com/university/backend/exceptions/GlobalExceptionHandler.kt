@@ -1,5 +1,6 @@
 package com.university.backend.exceptions
 
+import io.jsonwebtoken.JwtException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -8,6 +9,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.server.ResponseStatusException
+import jakarta.validation.ConstraintViolationException
+import org.springframework.security.access.AccessDeniedException
 
 data class ApiErrorResponse(
 
@@ -111,15 +114,28 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    @ExceptionHandler(CafeteriaNotFoundException::class)
-    fun handleCafeteriaNotFound(
-        exception: CafeteriaNotFoundException
+    @ExceptionHandler(JwtException::class)
+    fun handleJwtException(
+        exception: JwtException
     ): ResponseEntity<ApiErrorResponse> {
 
         val response = ApiErrorResponse(
-            message = exception.message ?: "Cafeteria not found"
+            message = "Invalid or expired token"
         )
 
+        return ResponseEntity
+            .status(HttpStatus.UNAUTHORIZED)
+            .body(response)
+    }
+
+    // Handle resources that do not exist (404)
+    @ExceptionHandler(value = [EmployeeNotFoundException::class, CafeteriaNotFoundException::class])
+    fun handleNotFound(
+        exception: RuntimeException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Resource not found"
+        )
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(response)
@@ -136,6 +152,60 @@ class GlobalExceptionHandler {
 
         return ResponseEntity
             .status(exception.statusCode)
+
+    // Handle assigning a non-employee user to a cafeteria (400)
+    @ExceptionHandler(InvalidEmployeeRoleException::class)
+    fun handleInvalidEmployeeRole(
+        exception: InvalidEmployeeRoleException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Invalid employee role"
+        )
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(response)
+    }
+
+    // Handle an employee with no cafeteria assignment (400)
+    @ExceptionHandler(InvalidEmployeeAssignmentException::class)
+    fun handleInvalidEmployeeAssignment(
+        exception: InvalidEmployeeAssignmentException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Invalid employee assignment"
+        )
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(response)
+    }
+
+    // Handle @Positive / @Min on path variables and request params (400)
+    @ExceptionHandler(ConstraintViolationException::class)
+    fun handleConstraintViolation(
+        exception: ConstraintViolationException
+    ): ResponseEntity<ApiErrorResponse> {
+        val errors = exception.constraintViolations.associate {
+            it.propertyPath.toString() to it.message
+        }
+        val response = ApiErrorResponse(
+            message = "Validation failed",
+            errors = errors
+        )
+        return ResponseEntity
+            .badRequest()
+            .body(response)
+    }
+
+    // Handle forbidden access (403)
+    @ExceptionHandler(AccessDeniedException::class)
+    fun handleAccessDenied(
+        exception: AccessDeniedException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Access denied"
+        )
+        return ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
             .body(response)
     }
 }

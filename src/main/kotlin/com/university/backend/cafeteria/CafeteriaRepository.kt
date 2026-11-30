@@ -20,3 +20,5 @@ interface CafeteriaRepository : JpaRepository<Cafeteria, Int> {
         cafeteriaId: Int
     ): Boolean
 }
+    fun findByName(name: String): Cafeteria?
+}
