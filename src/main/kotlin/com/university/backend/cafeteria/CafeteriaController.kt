@@ -1,5 +1,7 @@
 package com.university.backend.cafeteria
 
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.*
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import jakarta.validation.Valid
@@ -23,7 +25,9 @@ class CafeteriaController(
         return cafeteriaService.getCafeteriaById(id)
     }
 
+
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     fun createCafeteria(
         @Valid @RequestBody request: CreateCafeteriaRequest
     ): Cafeteria {

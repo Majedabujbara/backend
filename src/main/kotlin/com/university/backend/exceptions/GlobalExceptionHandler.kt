@@ -7,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.server.ResponseStatusException
 
 data class ApiErrorResponse(
 
@@ -121,6 +122,20 @@ class GlobalExceptionHandler {
 
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)
+            .body(response)
+    }
+    // Handle response status exceptions
+    @ExceptionHandler(ResponseStatusException::class)
+    fun handleResponseStatusException(
+        exception: ResponseStatusException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        val response = ApiErrorResponse(
+            message = exception.reason ?: "Request failed"
+        )
+
+        return ResponseEntity
+            .status(exception.statusCode)
             .body(response)
     }
 }

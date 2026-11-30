@@ -16,8 +16,8 @@ data class UpdateCafeteriaRequest(
 
     @field:NotBlank(message = "Cafeteria phone is required")
     @field:Pattern(
-        regexp = "^(?=.*[1-9])\\+?[0-9]{8,15}$",
-        message = "Please provide a valid phone number"
+        regexp = "^(?=.*[1-9])\\+?[0-9]{10,15}$",
+        message = "Phone number must contain 10 to 15 digits and cannot be all zeros"
     )
     val phone: String
 )
