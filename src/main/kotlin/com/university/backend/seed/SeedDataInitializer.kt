@@ -55,8 +55,8 @@ class SeedDataInitializer(
 
     private fun seedCafeterias(): Map<String, Cafeteria> {
         val seedList = listOf(
-            CafeteriaSeedData(name = "Main Campus Cafeteria", phone = "065000000"),
-            CafeteriaSeedData(name = "Engineering Cafeteria", phone = "065000002")
+            CafeteriaSeedData(name = "Main Campus Cafeteria", phone = "0798765432"),
+            CafeteriaSeedData(name = "Engineering Cafeteria", phone = "0781234567")
         )
 
         val resultMap = mutableMapOf<String, Cafeteria>()
