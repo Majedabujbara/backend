@@ -35,9 +35,7 @@ class SeedDataInitializer(
     @Transactional
     override fun run(vararg args: String) {
         seedRoles()
-        val cafeteriasByName = seedCafeterias()
         seedAdminUser()
-        seedEmployees(cafeteriasByName)
     }
 
     private fun seedRoles() {
@@ -98,66 +96,5 @@ class SeedDataInitializer(
         }
 
         personRepository.save(adminUser)
-    }
-
-    private fun seedEmployees(cafeteriasByName: Map<String, Cafeteria>) {
-        val employeeRole = roleRepository.findByRoleName("EMPLOYEE")
-            ?: throw IllegalStateException("Role EMPLOYEE not found")
-
-        val employeesSeedList = listOf(
-            // موظفان في الكافتيريا الأولى (Main Campus Cafeteria)
-            EmployeeSeedData(
-                fullName = "Employee One Main",
-                phone = "065000101",
-                email = "emp1.main@emp.com",
-                password = "Emp@12345",
-                cafeteriaName = "Main Campus Cafeteria"
-            ),
-            EmployeeSeedData(
-                fullName = "Employee Two Main",
-                phone = "065000102",
-                email = "emp2.main@emp.com",
-                password = "Emp@12345",
-                cafeteriaName = "Main Campus Cafeteria"
-            ),
-            // موظفان في الكافتيريا الثانية (Engineering Cafeteria)
-            EmployeeSeedData(
-                fullName = "Employee One Eng",
-                phone = "065000201",
-                email = "emp1.eng@emp.com",
-                password = "Emp@12345",
-                cafeteriaName = "Engineering Cafeteria"
-            ),
-            EmployeeSeedData(
-                fullName = "Employee Two Eng",
-                phone = "065000202",
-                email = "emp2.eng@emp.com",
-                password = "Emp@12345",
-                cafeteriaName = "Engineering Cafeteria"
-            )
-        )
-
-        employeesSeedList.forEach { emp ->
-            if (personRepository.findByEmail(emp.email).isPresent) {
-                return@forEach
-            }
-
-            val targetCafeteria = cafeteriasByName[emp.cafeteriaName]
-                ?: throw IllegalStateException("Cafeteria '${emp.cafeteriaName}' not found")
-
-            val encodedPassword = passwordEncoder.encode(emp.password)
-                ?: throw IllegalStateException("Failed to encode password for ${emp.email}")
-
-            val employeeUser = Person().apply {
-                fullName = emp.fullName
-                phone = emp.phone
-                email = emp.email
-                hashPassword = encodedPassword
-                role = employeeRole
-                cafeteria = targetCafeteria
-            }
-
-            personRepository.save(employeeUser)
-        }
     }
 }
