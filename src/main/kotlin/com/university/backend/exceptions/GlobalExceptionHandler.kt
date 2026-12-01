@@ -20,7 +20,6 @@ data class ApiErrorResponse(
 @RestControllerAdvice
 class GlobalExceptionHandler {
 
-    // Handle duplicate email
     @ExceptionHandler(EmailAlreadyExistsException::class)
     fun handleDuplicateEmail(
         exception: EmailAlreadyExistsException
@@ -33,7 +32,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle invalid request fields
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationException(
         exception: MethodArgumentNotValidException
@@ -50,7 +48,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle malformed JSON
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleInvalidJson(
         exception: HttpMessageNotReadableException
@@ -62,7 +59,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle database constraint violations
     @ExceptionHandler(DataIntegrityViolationException::class)
     fun handleDatabaseConstraintViolation(
         exception: DataIntegrityViolationException
@@ -75,7 +71,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle invalid login credentials
     @ExceptionHandler(value = [InvalidCredentialsException::class])
     open fun handleInvalidCredentials(
         exception: InvalidCredentialsException
@@ -100,6 +95,30 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
+    @ExceptionHandler(NoSuchElementException::class)
+    fun handleNoSuchElement(
+        exception: NoSuchElementException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Resource not found"
+        )
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(response)
+    }
+
+    @ExceptionHandler(IllegalArgumentException::class)
+    fun handleIllegalArgument(
+        exception: IllegalArgumentException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Invalid request"
+        )
+        return ResponseEntity
+            .badRequest()
+            .body(response)
+    }
+
     @ExceptionHandler(JwtException::class)
     fun handleJwtException(
         exception: JwtException
@@ -112,7 +131,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle resources that do not exist (404)
     @ExceptionHandler(value = [EmployeeNotFoundException::class, CafeteriaNotFoundException::class])
     fun handleNotFound(
         exception: RuntimeException
@@ -125,7 +143,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle response status exceptions
     @ExceptionHandler(ResponseStatusException::class)
     fun handleResponseStatusException(
         exception: ResponseStatusException
@@ -138,7 +155,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle assigning a non-employee user to a cafeteria (400)
     @ExceptionHandler(InvalidEmployeeRoleException::class)
     fun handleInvalidEmployeeRole(
         exception: InvalidEmployeeRoleException
@@ -151,7 +167,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle an employee with no cafeteria assignment (400)
     @ExceptionHandler(InvalidEmployeeAssignmentException::class)
     fun handleInvalidEmployeeAssignment(
         exception: InvalidEmployeeAssignmentException
@@ -164,7 +179,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle @Positive / @Min on path variables and request params (400)
     @ExceptionHandler(ConstraintViolationException::class)
     fun handleConstraintViolation(
         exception: ConstraintViolationException
@@ -181,7 +195,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    // Handle forbidden access (403)
     @ExceptionHandler(AccessDeniedException::class)
     fun handleAccessDenied(
         exception: AccessDeniedException

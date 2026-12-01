@@ -32,6 +32,7 @@ class EmployeeAssignmentService(
                     id = emp.id.toLong(),
                     name = emp.name,
                     email = emp.email,
+                    phone = emp.phone,
                     role = emp.role.uppercase(),
                     cafeteriaId = cafeteria.cafeteriaId,
                     cafeteria = CafeteriaSummaryResponse(
@@ -64,6 +65,7 @@ class EmployeeAssignmentService(
             id = updated.id.toLong(),
             name = updated.name,
             email = updated.email,
+            phone = updated.phone,
             role = updated.role.uppercase(),
             cafeteriaId = finalCafeteriaId,
             cafeteria = CafeteriaSummaryResponse(

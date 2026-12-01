@@ -2,7 +2,7 @@ package com.university.backend.employees
 
 import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
-import com.university.backend.employees.dtos.AssignCafeteriaRequest
+import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.exceptions.InvalidEmployeeRoleException
 import com.university.backend.exceptions.UserNotFoundException

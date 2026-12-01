@@ -1,14 +1,10 @@
 package com.university.backend.assignment.port
 
-
-import com.university.backend.exceptions.UserNotFoundException
-import org.springframework.stereotype.Component
-import java.util.concurrent.ConcurrentHashMap
-
 data class EmployeeRecord(
     val id: Long,
     val name: String,
     val email: String,
+    val phone: String,
     val role: String,
     val cafeteriaId: Int?
 )
@@ -25,6 +21,3 @@ interface EmployeeAssignmentStore {
     fun findCafeteriaById(cafeteriaId: Int): CafeteriaRecord?
     fun updateEmployeeCafeteria(employeeId: Long, newCafeteriaId: Int): EmployeeRecord
 }
-
-
-

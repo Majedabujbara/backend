@@ -1,4 +1,4 @@
-package com.university.backend.employees.dtos
+package com.university.backend.person.Admin.dtos
 
 import jakarta.validation.constraints.NotNull
 import jakarta.validation.constraints.Positive

@@ -3,9 +3,12 @@ package com.university.backend.person
 import com.university.backend.exceptions.UserNotFoundException
 import com.university.backend.person.dtos.UserResponse
 import com.university.backend.session.SessionRepository
+import org.springframework.http.HttpStatus
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDateTime
 
 @Service
 class UserService(
@@ -21,17 +24,14 @@ class UserService(
         phone: String,
         email: String
     ): Person {
-
-        val person = personRepository.findById(personId)
+        val person = personRepository.findByIdAndDeletedAtIsNull(personId)
             .orElseThrow {
-                NoSuchElementException("User not found")
+                UserNotFoundException("User with ID $personId not found")
             }
 
         val normalizedEmail = email.trim().lowercase()
 
-        val existingPerson = personRepository.findByEmail(normalizedEmail)
-
-        if (existingPerson.isPresent && existingPerson.get().id != personId) {
+        if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, personId)) {
             throw IllegalArgumentException("Email already exists")
         }
 
@@ -49,9 +49,9 @@ class UserService(
         newPassword: String,
         confirmPassword: String
     ) {
-        val person = personRepository.findByEmail(email.trim().lowercase())
+        val person = personRepository.findByEmailAndDeletedAtIsNull(email.trim().lowercase())
             .orElseThrow {
-                NoSuchElementException("User not found")
+                UserNotFoundException("User not found")
             }
 
         if (!passwordEncoder.matches(currentPassword, person.hashPassword)) {
@@ -74,7 +74,7 @@ class UserService(
 
     @Transactional(readOnly = true)
     fun getUserById(id: Long): UserResponse {
-        val person = personRepository.findById(id).orElseThrow {
+        val person = personRepository.findByIdAndDeletedAtIsNull(id).orElseThrow {
             UserNotFoundException("User with ID $id not found")
         }
 
@@ -89,9 +89,9 @@ class UserService(
 
     @Transactional(readOnly = true)
     fun getAllUsers(): List<UserResponse> {
-        return personRepository.findAll().map {
+        return personRepository.findAll().filter { it.deletedAt == null }.map {
             UserResponse(
-                personId = it.id!!,
+                personId = requireNotNull(it.id),
                 fullName = it.fullName,
                 email = it.email,
                 phone = it.phone,
@@ -102,16 +102,17 @@ class UserService(
 
     @Transactional
     fun deleteUserById(id: Long) {
-        val person = personRepository.findById(id).orElseThrow({
+        val person = personRepository.findByIdAndDeletedAtIsNull(id).orElseThrow {
             UserNotFoundException("User with ID $id not found")
-        })
+        }
 
+        val roleName = person.role?.roleName.orEmpty()
+        if (roleName.equals("ADMIN", ignoreCase = true)) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Admin account cannot be deleted")
+        }
 
+        person.deletedAt = LocalDateTime.now()
+        personRepository.save(person)
         sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(id))
-
-        personRepository.delete(person)
-
     }
-
-
 }

@@ -2,23 +2,28 @@ package com.university.backend.cafeteria
 
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Repository
+import java.util.Optional
 
 @Repository
 interface CafeteriaRepository : JpaRepository<Cafeteria, Int> {
 
-    fun existsByNameIgnoreCase(name: String): Boolean
+    fun findAllByDeletedAtIsNull(): List<Cafeteria>
 
-    fun existsByNameIgnoreCaseAndCafeteriaIdNot(
+    fun findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId: Int): Optional<Cafeteria>
+
+    fun existsByNameIgnoreCaseAndDeletedAtIsNull(name: String): Boolean
+
+    fun existsByNameIgnoreCaseAndCafeteriaIdNotAndDeletedAtIsNull(
         name: String,
         cafeteriaId: Int
     ): Boolean
 
-    fun existsByPhone(phone: String): Boolean
+    fun existsByPhoneAndDeletedAtIsNull(phone: String): Boolean
 
-    fun existsByPhoneAndCafeteriaIdNot(
+    fun existsByPhoneAndCafeteriaIdNotAndDeletedAtIsNull(
         phone: String,
         cafeteriaId: Int
     ): Boolean
 
-    fun findByName(name: String): Cafeteria?
+    fun findByNameAndDeletedAtIsNull(name: String): Cafeteria?
 }

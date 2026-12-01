@@ -1,11 +1,10 @@
 package com.university.backend.cafeteria
 
-import org.springframework.http.HttpStatus
-import org.springframework.web.bind.annotation.ResponseStatus
-import org.springframework.web.bind.annotation.*
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
-import jakarta.validation.Valid
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.*
 
 @RestController
 @RequestMapping("/api/cafeterias")
@@ -25,7 +24,6 @@ class CafeteriaController(
         return cafeteriaService.getCafeteriaById(id)
     }
 
-
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun createCafeteria(
@@ -43,6 +41,7 @@ class CafeteriaController(
     }
 
     @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteCafeteria(
         @PathVariable id: Int
     ) {

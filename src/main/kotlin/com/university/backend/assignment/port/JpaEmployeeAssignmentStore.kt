@@ -1,6 +1,7 @@
 package com.university.backend.assignment.port
 
 import com.university.backend.cafeteria.CafeteriaRepository
+import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.exceptions.UserNotFoundException
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
@@ -15,25 +16,25 @@ class JpaEmployeeAssignmentStore(
 
     @Transactional(readOnly = true)
     override fun findAllUsers(): List<EmployeeRecord> =
-        personRepository.findAll().map { it.toRecord() }
+        personRepository.findAll().filter { it.deletedAt == null }.map { it.toRecord() }
 
     @Transactional(readOnly = true)
     override fun findUserById(userId: Long): EmployeeRecord? =
-        personRepository.findById(userId).map { it.toRecord() }.orElse(null)
+        personRepository.findByIdAndDeletedAtIsNull(userId).map { it.toRecord() }.orElse(null)
 
     @Transactional(readOnly = true)
     override fun findCafeteriaById(cafeteriaId: Int): CafeteriaRecord? =
-        cafeteriaRepository.findById(cafeteriaId)
+        cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
             .map { CafeteriaRecord(requireNotNull(it.cafeteriaId), it.name, it.phone) }
             .orElse(null)
 
     @Transactional
     override fun updateEmployeeCafeteria(employeeId: Long, newCafeteriaId: Int): EmployeeRecord {
-        val person = personRepository.findById(employeeId).orElseThrow {
+        val person = personRepository.findByIdAndDeletedAtIsNull(employeeId).orElseThrow {
             UserNotFoundException("Employee with id $employeeId not found")
         }
-        val cafeteria = cafeteriaRepository.findById(newCafeteriaId).orElseThrow {
-            UserNotFoundException("Cafeteria with id $newCafeteriaId not found")
+        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(newCafeteriaId).orElseThrow {
+            CafeteriaNotFoundException("Cafeteria with id $newCafeteriaId not found")
         }
         person.cafeteria = cafeteria
         return personRepository.save(person).toRecord()
@@ -43,6 +44,7 @@ class JpaEmployeeAssignmentStore(
         id = requireNotNull(id),
         name = fullName,
         email = email,
+        phone = phone,
         role = role?.roleName ?: "UNKNOWN",
         cafeteriaId = cafeteria?.cafeteriaId
     )
