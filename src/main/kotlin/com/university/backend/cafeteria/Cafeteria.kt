@@ -11,10 +11,10 @@ class Cafeteria(
     @Column(name = "cafeteria_id")
     var cafeteriaId: Int? = null,
 
-    @Column(name = "name", nullable = false, length = 100)
+    @Column(name = "name", nullable = false, unique = true, length = 100)
     var name: String = "",
 
-    @Column(name = "phone", nullable = false, length = 20)
+    @Column(name = "phone", unique = true, nullable = false, length = 20)
     var phone: String = "",
 
     @Column(name = "created_at", nullable = false, updatable = false)

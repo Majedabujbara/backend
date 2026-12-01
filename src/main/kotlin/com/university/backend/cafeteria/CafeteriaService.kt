@@ -1,12 +1,15 @@
 package com.university.backend.cafeteria
 
-import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
+import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.security.CurrentUserProvider
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 
 @Service
 class CafeteriaService(
@@ -41,24 +44,69 @@ class CafeteriaService(
 
     @Transactional
     fun createCafeteria(request: CreateCafeteriaRequest): Cafeteria {
+        val name = request.name.trim()
+        val phone = request.phone.trim()
+
+        if (cafeteriaRepository.existsByNameIgnoreCase(name)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria name already exists"
+            )
+        }
+
+        if (cafeteriaRepository.existsByPhone(phone)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria phone already exists"
+            )
+        }
+
         val cafeteria = Cafeteria(
-            name = request.name.trim(),
-            phone = request.phone.trim()
+            name = name,
+            phone = phone
         )
+
         return cafeteriaRepository.save(cafeteria)
     }
 
     @Transactional
     fun updateCafeteria(id: Int, request: UpdateCafeteriaRequest): Cafeteria {
         val cafeteria = getCafeteriaById(id)
-        cafeteria.name = request.name.trim()
-        cafeteria.phone = request.phone.trim()
+
+        val name = request.name.trim()
+        val phone = request.phone.trim()
+
+        if (cafeteriaRepository.existsByNameIgnoreCaseAndCafeteriaIdNot(name, id)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria name already exists"
+            )
+        }
+
+        if (cafeteriaRepository.existsByPhoneAndCafeteriaIdNot(phone, id)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria phone already exists"
+            )
+        }
+
+        cafeteria.name = name
+        cafeteria.phone = phone
+
         return cafeteriaRepository.save(cafeteria)
     }
 
     @Transactional
     fun deleteCafeteria(id: Int) {
         val cafeteria = getCafeteriaById(id)
-        cafeteriaRepository.delete(cafeteria)
+        try {
+            cafeteriaRepository.delete(cafeteria)
+            cafeteriaRepository.flush()
+        } catch (ex: DataIntegrityViolationException) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cannot delete cafeteria because employees are assigned to it"
+            )
+        }
     }
 }
