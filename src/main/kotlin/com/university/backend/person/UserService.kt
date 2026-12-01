@@ -6,6 +6,7 @@ import com.university.backend.session.SessionRepository
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.LocalDateTime
 
 @Service
 class UserService(
@@ -109,7 +110,9 @@ class UserService(
 
         sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(id))
 
-        personRepository.delete(person)
+        person.deletedAt = LocalDateTime.now()
+
+        personRepository.save(person)
 
     }
 

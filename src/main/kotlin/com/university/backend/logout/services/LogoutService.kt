@@ -2,11 +2,9 @@
 package com.university.backend.logout.services
 
 import com.university.backend.security.JwtService
-import com.university.backend.person.PersonRepository
 import com.university.backend.session.SessionRepository
 import com.university.backend.token.BlacklistedToken
 import com.university.backend.token.BlacklistedTokenRepository
-import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -18,9 +16,6 @@ class LogoutService(
     private val sessionRepository: SessionRepository
 ) {
 
-    private val sessionRepository: SessionRepository,
-    private val personRepository: PersonRepository
-) {
     @Transactional
     fun logout(authHeader: String?): String {
 
@@ -68,19 +63,6 @@ class LogoutService(
                     expiresAt = expiration
                 )
             )
-        }
-
-        val email = SecurityContextHolder.getContext().authentication?.name
-        if (!email.isNullOrBlank()) {
-            personRepository.findByEmail(email).ifPresent { person ->
-                val personId = person.id
-                if (personId != null) {
-                    sessionRepository.findByPerson_IdAndRevokedFalse(personId).ifPresent { session ->
-                        session.revoked = true
-                        sessionRepository.save(session)
-                    }
-                }
-            }
         }
 
         return "Logout successful"
