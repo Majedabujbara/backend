@@ -17,6 +17,8 @@ interface PersonRepository : JpaRepository<Person, Long> {
     @Query("SELECT p FROM Person p WHERE LOWER(p.role.roleName) = LOWER(:roleName)")
     fun findAllByRoleName(@Param("roleName") roleName: String): List<Person>
 
+    @EntityGraph(attributePaths = ["role"])
+    fun findAllByCafeteria_CafeteriaId(cafeteriaId: Int): List<Person>
 
 }
 

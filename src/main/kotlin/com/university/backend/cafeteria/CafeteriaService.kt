@@ -3,18 +3,24 @@ package com.university.backend.cafeteria
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
+import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
+import com.university.backend.session.SessionRepository
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDateTime
 
 @Service
 class CafeteriaService(
     private val cafeteriaRepository: CafeteriaRepository,
-    private val currentUserProvider: CurrentUserProvider
+    private val currentUserProvider: CurrentUserProvider,
+    private val personRepository: PersonRepository,
+    private val sessionRepository: SessionRepository
+
 ) {
 
     @Transactional(readOnly = true)
@@ -100,8 +106,19 @@ class CafeteriaService(
     fun deleteCafeteria(id: Int) {
         val cafeteria = getCafeteriaById(id)
         try {
-            cafeteriaRepository.delete(cafeteria)
-            cafeteriaRepository.flush()
+
+           var people = personRepository.findAllByCafeteria_CafeteriaId(cafeteriaId = id)
+
+            for(person in people) {
+
+                sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(person.id!!))
+
+                person.deletedAt = LocalDateTime.now()
+
+            }
+
+            cafeteria.deletedAt = LocalDateTime.now()
+
         } catch (ex: DataIntegrityViolationException) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
