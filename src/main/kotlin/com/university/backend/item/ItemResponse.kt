@@ -11,7 +11,9 @@ data class ItemResponse(
     companion object {
         fun from(item: Item): ItemResponse {
             return ItemResponse(
-                itemId = item.itemId ?: 0,
+                itemId = requireNotNull(item.itemId) {
+                    "Saved item must have an ID"
+                },
                 name = item.name,
                 price = item.price,
                 active = item.active
