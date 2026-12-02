@@ -45,10 +45,6 @@ class LoginService(
                 InvalidCredentialsException("Invalid email or password")
             }
 
-        println("Email found: ${person.email}")
-        println("Password hash exists: ${person.hashPassword.isNotBlank()}")
-        println("Password matches: ${passwordEncoder.matches(request.password, person.hashPassword)}")
-
         if (!passwordEncoder.matches(request.password, person.hashPassword)) {
             throw InvalidCredentialsException("Invalid email or password")
         }
