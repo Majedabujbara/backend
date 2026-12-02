@@ -24,7 +24,7 @@ import java.time.Duration
 
 @RestController
 @RequestMapping("/api/auth")
-open class AuthController(
+ class AuthController(
     private val registrationService: RegistrationService,
     private val loginService: LoginService,
     private val refreshService: RefreshService,
@@ -32,7 +32,7 @@ open class AuthController(
     private val currentUserProvider: CurrentUserProvider
 ) {
     @PostMapping("/register")
-    open fun register(
+     fun register(
         @Valid @RequestBody request: RegisterRequest
     ): ResponseEntity<RegisterResponse> {
         val response = registrationService.register(request)
@@ -40,7 +40,7 @@ open class AuthController(
     }
 
     @PostMapping("/login")
-    open fun login(
+     fun login(
         @Valid @RequestBody request: LoginRequest
     ): ResponseEntity<LoginResponse> {
         val result = loginService.login(request)
@@ -70,7 +70,7 @@ open class AuthController(
     }
 
     @GetMapping("/me")
-    open fun getCurrentUser(): ResponseEntity<Map<String, Any?>> {
+     fun getCurrentUser(): ResponseEntity<Map<String, Any?>> {
         val user = currentUserProvider.currentUser()
 
         return ResponseEntity.ok(
@@ -84,7 +84,7 @@ open class AuthController(
     }
 
     @PostMapping("/refresh")
-    open fun refresh(
+     fun refresh(
         @CookieValue("refreshToken") refreshToken: String
     ): ResponseEntity<Map<String, String>> {
 

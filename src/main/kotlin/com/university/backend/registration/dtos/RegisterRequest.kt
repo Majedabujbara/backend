@@ -25,8 +25,8 @@ data class RegisterRequest(
     @field:NotBlank(message = "Email is required")
     @field:Size(max = 150, message = "Email must not exceed 150 characters")
     @field:Pattern(
-        regexp = "^[a-z0-9]{3,}@(?:gmail\\.com|yahoo\\.com|outlook\\.com|hotmail\\.com|[a-z0-9-]+\\.edu(?:\\.[a-z]{2,3})?)$",
-        message = "Email must have at least 3 lowercase letters/digits before @ (no uppercase, spaces, or special characters) and use a valid customer domain"
+        regexp = "^(?![A-Za-z0-9._%+-]+@(?:emp|admin)\\.com$)[a-z0-9]{3,}@(?:gmail\\.com|yahoo\\.com|outlook\\.com|hotmail\\.com|[a-z0-9-]+\\.edu(?:\\.[a-z]{2,3})?)$",
+        message = "Email must use a valid customer domain and cannot end with @emp.com or @admin.com"
     )
     val email: String,
 

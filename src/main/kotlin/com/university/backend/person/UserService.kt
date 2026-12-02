@@ -30,9 +30,29 @@ class UserService(
             }
 
         val normalizedEmail = email.trim().lowercase()
+        val roleName = person.role?.roleName.orEmpty()
+
+        if (roleName.equals("EMPLOYEE", ignoreCase = true) && !normalizedEmail.endsWith("@emp.com")) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Employee email must end with @emp.com"
+            )
+        }
+
+        if (roleName.equals("CUSTOMER", ignoreCase = true) &&
+            (normalizedEmail.endsWith("@emp.com") || normalizedEmail.endsWith("@admin.com"))
+        ) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Customer email cannot end with @emp.com or @admin.com"
+            )
+        }
 
         if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, personId)) {
-            throw IllegalArgumentException("Email already exists")
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Email already exists"
+            )
         }
 
         person.fullName = fullName.trim()

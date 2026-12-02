@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
+import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
@@ -46,10 +47,9 @@ class SecurityConfig(
             }
             .exceptionHandling {
                 it.authenticationEntryPoint { _, response, _ ->
-                    response.sendError(
-                        HttpServletResponse.SC_UNAUTHORIZED,
-                        "Unauthorized"
-                    )
+                    response.status = HttpServletResponse.SC_UNAUTHORIZED
+                    response.contentType = MediaType.APPLICATION_JSON_VALUE
+                    response.writer.write("""{"status":401,"error":"Unauthorized","message":"Token is missing, invalid, or expired"}""")
                 }
             }
             .authorizeHttpRequests { auth ->

@@ -9,6 +9,10 @@ data class CreateEmployeeRequest(
 
     @field:NotBlank(message = "Email is required")
     @field:Email(message = "Invalid email format")
+    @field:Pattern(
+        regexp = "^[A-Za-z0-9._%+-]+@emp\\.com$",
+        message = "Employee email must end with @emp.com"
+    )
     val email: String,
 
     @field:NotBlank(message = "Phone is required")

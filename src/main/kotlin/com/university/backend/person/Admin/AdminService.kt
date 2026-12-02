@@ -1,12 +1,17 @@
 package com.university.backend.person.Admin
 
+import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
+import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
+import com.university.backend.cafeteria.dtos.CafeteriaEmployeeSummary
 import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.exceptions.InvalidEmployeeRoleException
 import com.university.backend.exceptions.UserNotFoundException
 import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
+import com.university.backend.person.Admin.dtos.CreateCustomerRequest
 import com.university.backend.person.Admin.dtos.CreateEmployeeRequest
 import com.university.backend.person.Admin.dtos.EmployeeResponse
+import com.university.backend.person.Admin.dtos.UpdateCustomerRequest
 import com.university.backend.person.Admin.dtos.UpdateEmployeeRequest
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
@@ -44,6 +49,9 @@ class AdminService(
     @Transactional
     fun createEmployee(request: CreateEmployeeRequest): EmployeeResponse {
         val normalizedEmail = request.email.trim().lowercase()
+        if (!normalizedEmail.endsWith("@emp.com")) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee email must end with @emp.com")
+        }
         if (personRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by an active account")
         }
@@ -77,6 +85,9 @@ class AdminService(
     fun updateEmployee(employeeId: Long, request: UpdateEmployeeRequest): EmployeeResponse {
         val employee = requireActiveEmployee(employeeId)
         val normalizedEmail = request.email.trim().lowercase()
+        if (!normalizedEmail.endsWith("@emp.com")) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee email must end with @emp.com")
+        }
 
         if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, employeeId)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by another active account")
@@ -96,6 +107,13 @@ class AdminService(
         val targetCafeteriaId = request.cafeteriaId
             ?: throw IllegalArgumentException("cafeteriaId is required")
 
+        if (employee.cafeteria?.cafeteriaId == targetCafeteriaId) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Employee is already assigned to cafeteria with id: $targetCafeteriaId"
+            )
+        }
+
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(targetCafeteriaId)
             .orElseThrow { CafeteriaNotFoundException("Active cafeteria not found with id: $targetCafeteriaId") }
 
@@ -112,15 +130,58 @@ class AdminService(
     @Transactional(readOnly = true)
     fun getAllCustomers(): List<UserResponse> {
         return personRepository.findAllActiveByRoleName("CUSTOMER")
-            .map {
-                UserResponse(
-                    personId = requireNotNull(it.id),
-                    fullName = it.fullName,
-                    email = it.email,
-                    phone = it.phone,
-                    roleName = it.role?.roleName ?: "CUSTOMER"
-                )
-            }
+            .map { it.toUserResponse() }
+    }
+
+    @Transactional(readOnly = true)
+    fun getCustomerById(customerId: Long): UserResponse {
+        val customer = requireActiveCustomer(customerId)
+        return customer.toUserResponse()
+    }
+
+    @Transactional
+    fun createCustomer(request: CreateCustomerRequest): UserResponse {
+        val normalizedEmail = request.email.trim().lowercase()
+        validateCustomerEmail(normalizedEmail)
+
+        if (personRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by an active account")
+        }
+
+        val customerRole = roleRepository.findByRoleName("CUSTOMER")
+            ?: throw IllegalStateException("Role CUSTOMER not found")
+
+        val encodedPassword = passwordEncoder.encode(request.password)
+            ?: throw IllegalStateException("Failed to encode password")
+
+        val customer = Person().apply {
+            fullName = request.fullName.trim()
+            email = normalizedEmail
+            phone = request.phone.trim()
+            hashPassword = encodedPassword
+            role = customerRole
+            cafeteria = null
+            deletedAt = null
+        }
+
+        return personRepository.save(customer).toUserResponse()
+    }
+
+    @Transactional
+    fun updateCustomer(customerId: Long, request: UpdateCustomerRequest): UserResponse {
+        val customer = requireActiveCustomer(customerId)
+        val normalizedEmail = request.email.trim().lowercase()
+        validateCustomerEmail(normalizedEmail)
+
+        if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, customerId)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by another active account")
+        }
+
+        customer.fullName = request.fullName.trim()
+        customer.email = normalizedEmail
+        customer.phone = request.phone.trim()
+
+        return personRepository.save(customer).toUserResponse()
     }
 
     @Transactional
@@ -137,6 +198,37 @@ class AdminService(
         }
 
         softDeleteAccountInternal(customer)
+    }
+
+    @Transactional(readOnly = true)
+    fun getAllCafeterias(): List<Cafeteria> {
+        return cafeteriaRepository.findAllByDeletedAtIsNull()
+    }
+
+    @Transactional(readOnly = true)
+    fun getCafeteriaById(cafeteriaId: Int): CafeteriaDetailResponse {
+        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
+            .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
+
+        val employees = personRepository.findAllActiveByCafeteriaId(cafeteriaId)
+            .filter { it.role?.roleName.equals("EMPLOYEE", ignoreCase = true) }
+            .map { emp ->
+                CafeteriaEmployeeSummary(
+                    id = requireNotNull(emp.id),
+                    fullName = emp.fullName,
+                    email = emp.email,
+                    phone = emp.phone,
+                    roleName = emp.role?.roleName ?: "EMPLOYEE"
+                )
+            }
+
+        return CafeteriaDetailResponse(
+            cafeteriaId = requireNotNull(cafeteria.cafeteriaId),
+            name = cafeteria.name,
+            phone = cafeteria.phone,
+            createdAt = cafeteria.createdAt,
+            employees = employees
+        )
     }
 
     @Transactional
@@ -158,6 +250,15 @@ class AdminService(
         cafeteriaRepository.save(cafeteria)
     }
 
+    private fun validateCustomerEmail(email: String) {
+        if (email.endsWith("@emp.com") || email.endsWith("@admin.com")) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Customer email cannot end with @emp.com or @admin.com"
+            )
+        }
+    }
+
     private fun requireActiveEmployee(employeeId: Long): Person {
         val person = personRepository.findByIdAndDeletedAtIsNull(employeeId)
             .orElseThrow { UserNotFoundException("Active employee not found with id: $employeeId") }
@@ -165,6 +266,20 @@ class AdminService(
         val roleName = person.role?.roleName
         if (roleName == null || !roleName.equals("EMPLOYEE", ignoreCase = true)) {
             throw InvalidEmployeeRoleException(employeeId, roleName ?: "NONE")
+        }
+        return person
+    }
+
+    private fun requireActiveCustomer(customerId: Long): Person {
+        val person = personRepository.findByIdAndDeletedAtIsNull(customerId)
+            .orElseThrow { UserNotFoundException("Active customer not found with id: $customerId") }
+
+        val roleName = person.role?.roleName.orEmpty()
+        if (roleName.equals("ADMIN", ignoreCase = true)) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "Admin account cannot be modified here")
+        }
+        if (!roleName.equals("CUSTOMER", ignoreCase = true)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not a customer")
         }
         return person
     }
@@ -181,6 +296,16 @@ class AdminService(
         person.id?.let { id ->
             sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(id))
         }
+    }
+
+    private fun Person.toUserResponse(): UserResponse {
+        return UserResponse(
+            personId = requireNotNull(id),
+            fullName = fullName,
+            email = email,
+            phone = phone,
+            roleName = role?.roleName ?: "CUSTOMER"
+        )
     }
 
     private fun Person.toEmployeeResponse(): EmployeeResponse {

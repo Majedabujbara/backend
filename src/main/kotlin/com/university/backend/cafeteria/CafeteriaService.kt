@@ -1,5 +1,7 @@
 package com.university.backend.cafeteria
 
+import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
+import com.university.backend.cafeteria.dtos.CafeteriaEmployeeSummary
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
@@ -24,26 +26,34 @@ class CafeteriaService(
     @Transactional(readOnly = true)
     fun getAllCafeterias(): List<Cafeteria> {
         return if (currentUserProvider.role.equals("EMPLOYEE", ignoreCase = true)) {
-            listOf(getCafeteriaById(currentUserProvider.requireCafeteriaId()))
+            listOf(getCafeteriaEntityById(currentUserProvider.requireCafeteriaId()))
         } else {
             cafeteriaRepository.findAllByDeletedAtIsNull()
         }
     }
 
     @Transactional(readOnly = true)
-    fun getCafeteriaById(id: Int): Cafeteria {
-        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
-            CafeteriaNotFoundException("Cafeteria with ID $id not found")
-        }
+    fun getCafeteriaById(id: Int): CafeteriaDetailResponse {
+        val cafeteria = getCafeteriaEntityById(id)
+        val employees = personRepository.findAllActiveByCafeteriaId(id)
+            .filter { it.role?.roleName.equals("EMPLOYEE", ignoreCase = true) }
+            .map { emp ->
+                CafeteriaEmployeeSummary(
+                    id = requireNotNull(emp.id),
+                    fullName = emp.fullName,
+                    email = emp.email,
+                    phone = emp.phone,
+                    roleName = emp.role?.roleName ?: "EMPLOYEE"
+                )
+            }
 
-        if (
-            currentUserProvider.role.equals("EMPLOYEE", ignoreCase = true) &&
-            id != currentUserProvider.requireCafeteriaId()
-        ) {
-            throw AccessDeniedException("You can only view your assigned cafeteria")
-        }
-
-        return cafeteria
+        return CafeteriaDetailResponse(
+            cafeteriaId = requireNotNull(cafeteria.cafeteriaId),
+            name = cafeteria.name,
+            phone = cafeteria.phone,
+            createdAt = cafeteria.createdAt,
+            employees = employees
+        )
     }
 
     @Transactional
@@ -52,51 +62,30 @@ class CafeteriaService(
         val phone = request.phone.trim()
 
         if (cafeteriaRepository.existsByNameIgnoreCaseAndDeletedAtIsNull(name)) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Cafeteria name already exists"
-            )
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria name already exists")
         }
-
         if (cafeteriaRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Cafeteria phone already exists"
-            )
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria phone already exists")
         }
 
-        val cafeteria = Cafeteria(
-            name = name,
-            phone = phone
-        )
-
-        return cafeteriaRepository.save(cafeteria)
+        return cafeteriaRepository.save(Cafeteria(name = name, phone = phone))
     }
 
     @Transactional
     fun updateCafeteria(id: Int, request: UpdateCafeteriaRequest): Cafeteria {
-        val cafeteria = getCafeteriaById(id)
-
+        val cafeteria = getCafeteriaEntityById(id)
         val name = request.name.trim()
         val phone = request.phone.trim()
 
         if (cafeteriaRepository.existsByNameIgnoreCaseAndCafeteriaIdNotAndDeletedAtIsNull(name, id)) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Cafeteria name already exists"
-            )
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria name already exists")
         }
-
         if (cafeteriaRepository.existsByPhoneAndCafeteriaIdNotAndDeletedAtIsNull(phone, id)) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Cafeteria phone already exists"
-            )
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria phone already exists")
         }
 
         cafeteria.name = name
         cafeteria.phone = phone
-
         return cafeteriaRepository.save(cafeteria)
     }
 
@@ -122,5 +111,20 @@ class CafeteriaService(
 
         cafeteria.deletedAt = now
         cafeteriaRepository.save(cafeteria)
+    }
+
+    private fun getCafeteriaEntityById(id: Int): Cafeteria {
+        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
+            CafeteriaNotFoundException("Cafeteria with ID $id not found")
+        }
+
+        if (
+            currentUserProvider.role.equals("EMPLOYEE", ignoreCase = true) &&
+            id != currentUserProvider.requireCafeteriaId()
+        ) {
+            throw AccessDeniedException("You can only view your assigned cafeteria")
+        }
+
+        return cafeteria
     }
 }
