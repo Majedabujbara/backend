@@ -7,4 +7,11 @@ interface ItemRepository : JpaRepository<Item, Int> {
     fun findAllByActiveTrue(): List<Item>
 
     fun findByItemIdAndActiveTrue(itemId: Int): Item?
+
+    fun existsByNameIgnoreCaseAndActiveTrue(name: String): Boolean
+
+    fun existsByNameIgnoreCaseAndActiveTrueAndItemIdNot(
+        name: String,
+        itemId: Int
+    ): Boolean
 }
