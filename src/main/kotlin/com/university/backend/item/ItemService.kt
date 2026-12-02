@@ -18,4 +18,13 @@ open class ItemService(
 
         return ItemResponse.from(item)
     }
+
+    fun deleteItem(itemId: Int) {
+        val item = itemRepository.findByItemIdAndActiveTrue(itemId)
+            ?: throw NoSuchElementException("Item not found with id: $itemId")
+
+        item.active = false
+
+        itemRepository.save(item)
+    }
 }
