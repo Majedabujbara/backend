@@ -1,8 +1,8 @@
 package com.university.backend.config
 
-
 import com.university.backend.security.JwtAuthenticationFilter
 import jakarta.servlet.DispatcherType
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -15,8 +15,6 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
-import jakarta.servlet.http.HttpServletResponse
-
 
 @Configuration
 @EnableWebSecurity
@@ -24,7 +22,6 @@ import jakarta.servlet.http.HttpServletResponse
 class SecurityConfig(
     private val jwtAuthenticationFilter: JwtAuthenticationFilter
 ) {
-
 
     @Bean
     fun corsConfigurationSource(): CorsConfigurationSource {
@@ -38,7 +35,6 @@ class SecurityConfig(
             registerCorsConfiguration("/**", configuration)
         }
     }
-
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -65,10 +61,7 @@ class SecurityConfig(
                     "/api/auth/refresh"
                 ).permitAll()
 
-                auth.requestMatchers(HttpMethod.POST, "/api/cafeterias").hasRole("ADMIN")
-                auth.requestMatchers(HttpMethod.PUT, "/api/cafeterias/**").hasRole("ADMIN")
-                auth.requestMatchers(HttpMethod.DELETE, "/api/cafeterias/**").hasRole("ADMIN")
-
+                auth.requestMatchers("/api/cafeterias", "/api/cafeterias/**").hasRole("ADMIN")
                 auth.requestMatchers("/api/roles/**").hasRole("ADMIN")
                 auth.anyRequest().authenticated()
             }
@@ -78,7 +71,6 @@ class SecurityConfig(
                 jwtAuthenticationFilter,
                 UsernamePasswordAuthenticationFilter::class.java
             )
-
 
         return http.build()
     }

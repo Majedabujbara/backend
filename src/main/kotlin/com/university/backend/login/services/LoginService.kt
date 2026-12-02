@@ -1,12 +1,12 @@
 package com.university.backend.login.services
 
+import com.university.backend.config.JwtProperties
 import com.university.backend.exceptions.InvalidCredentialsException
 import com.university.backend.login.dtos.LoginRequest
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.JwtService
 import com.university.backend.session.Session
 import com.university.backend.session.SessionRepository
-import com.university.backend.config.JwtProperties
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -45,10 +45,6 @@ class LoginService(
                 InvalidCredentialsException("Invalid email or password")
             }
 
-        println("Email found: ${person.email}")
-        println("Password hash exists: ${person.hashPassword.isNotBlank()}")
-        println("Password matches: ${passwordEncoder.matches(request.password, person.hashPassword)}")
-
         if (!passwordEncoder.matches(request.password, person.hashPassword)) {
             throw InvalidCredentialsException("Invalid email or password")
         }
@@ -58,6 +54,10 @@ class LoginService(
 
         val personId = person.id
             ?: throw IllegalStateException("Person ID is missing")
+
+        if (roleName.equals("EMPLOYEE", ignoreCase = true) && person.cafeteria?.cafeteriaId == null) {
+            throw InvalidCredentialsException("Employee is not assigned to a valid cafeteria")
+        }
 
         // 1. Revoke the previous active session
         sessionRepository.findByPerson_IdAndRevokedFalse(personId)
@@ -81,7 +81,7 @@ class LoginService(
         }
 
         val savedSession = sessionRepository.save(session)
-        
+
         val accessToken = jwtService.generateAccessToken(
             normalizedEmail,
             savedSession.sessionId!!,

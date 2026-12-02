@@ -102,16 +102,15 @@ class UserService(
 
     @Transactional
     fun deleteUserById(id: Long) {
-        val person = personRepository.findById(id).orElseThrow({
+        val person = personRepository.findById(id).orElseThrow {
             UserNotFoundException("User with ID $id not found")
-        })
+        }
 
-
-        sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(id))
+        val sessions = sessionRepository.findAllByPerson_Id(id)
+        sessions.forEach { it.revoked = true }
+        sessionRepository.saveAll(sessions)
+        sessionRepository.deleteAll(sessions)
 
         personRepository.delete(person)
-
     }
-
-
 }
