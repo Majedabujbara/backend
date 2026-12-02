@@ -59,7 +59,7 @@ class JwtAuthenticationFilterTest {
         revoked: Boolean = false,
         tokenRole: String = p.role?.roleName ?: "CUSTOMER"
     ): String {
-        `when`(personRepository.findByEmail(p.email)).thenReturn(Optional.of(p))
+        `when`(personRepository.findByEmailAndDeletedAtIsNull(p.email)).thenReturn(Optional.of(p))
         `when`(sessionRepository.findById(sessionId))
             .thenReturn(Optional.of(session(sessionId, p, revoked)))
         return jwtService.generateAccessToken(p.email, sessionId, tokenRole)
@@ -130,7 +130,7 @@ class JwtAuthenticationFilterTest {
     fun `session belonging to another user - not authenticated`() {
         val owner = person(15, "emp1.eng@emp.com", "EMPLOYEE", 2)
         val other = person(99, "other@example.com", "CUSTOMER", null)
-        `when`(personRepository.findByEmail(other.email)).thenReturn(Optional.of(other))
+        `when`(personRepository.findByEmailAndDeletedAtIsNull(other.email)).thenReturn(Optional.of(other))
         `when`(sessionRepository.findById(100L)).thenReturn(Optional.of(session(100, owner)))
 
         assertThat(runFilter("Bearer ${jwtService.generateAccessToken(other.email, 100, "CUSTOMER")}")).isNull()
@@ -147,6 +147,16 @@ class JwtAuthenticationFilterTest {
     fun `token role differs from the user's current role - not authenticated`() {
         // e.g. an EMPLOYEE token kept after the user was changed to CUSTOMER
         val token = signedInAs(person(15, "emp1.eng@emp.com", "CUSTOMER", null), tokenRole = "EMPLOYEE")
+
+        assertThat(runFilter("Bearer $token")).isNull()
+    }
+
+    @Test
+    fun `soft deleted user - not authenticated`() {
+        val p = person(15, "emp1.eng@emp.com", "EMPLOYEE", 2)
+        val token = signedInAs(p)
+        // a soft-deleted user is not returned by findByEmailAndDeletedAtIsNull
+        `when`(personRepository.findByEmailAndDeletedAtIsNull(p.email)).thenReturn(Optional.empty())
 
         assertThat(runFilter("Bearer $token")).isNull()
     }

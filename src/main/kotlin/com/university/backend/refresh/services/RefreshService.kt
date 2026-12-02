@@ -50,9 +50,6 @@ class RefreshService(
         session.expiresAt = Instant.now()
             .plusMillis(jwtProperties.refreshTokenExpiration)
 
-
-        println("Updated session ID: ${session.sessionId}")
-        println("New stored hash: ${session.token.take(12)}")
         sessionRepository.save(session)
 
         val newAccessToken = jwtService.generateAccessToken(
