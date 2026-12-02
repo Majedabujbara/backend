@@ -1,5 +1,6 @@
 package com.university.backend.person
 
+import com.university.backend.exceptions.EmailAlreadyExistsException
 import com.university.backend.exceptions.UserNotFoundException
 import com.university.backend.person.dtos.UserResponse
 import com.university.backend.session.SessionRepository
@@ -32,7 +33,7 @@ class UserService(
         val normalizedEmail = email.trim().lowercase()
 
         if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, personId)) {
-            throw IllegalArgumentException("Email already exists")
+            throw EmailAlreadyExistsException("Email already exists")
         }
 
         person.fullName = fullName.trim()
