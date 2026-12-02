@@ -19,5 +19,12 @@ data class JwtAuthenticatedUser(
     override val cafeteriaId: Int?
 ) : AuthenticatedUser, Principal {
 
+    init {
+        require(userId > 0) { "userId must be positive" }
+        require(email.isNotBlank()) { "email must not be blank" }
+        require(role.isNotBlank()) { "role must not be blank" }
+        require(cafeteriaId == null || cafeteriaId > 0) { "cafeteriaId must be positive" }
+    }
+
     override fun getName(): String = email
 }
