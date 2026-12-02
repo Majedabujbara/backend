@@ -7,4 +7,15 @@ data class ItemResponse(
     val name: String,
     val price: BigDecimal,
     val active: Boolean
-)
+) {
+    companion object {
+        fun from(item: Item): ItemResponse {
+            return ItemResponse(
+                itemId = item.itemId ?: 0,
+                name = item.name,
+                price = item.price,
+                active = item.active
+            )
+        }
+    }
+}
