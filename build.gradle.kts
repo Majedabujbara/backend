@@ -12,7 +12,7 @@ description = "backend"
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+        languageVersion = JavaLanguageVersion.of(24)
     }
 }
 
@@ -25,13 +25,14 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-mail")
+
     // 1. مكتبة قواعد البيانات و JPA
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 
-    // 2. مكتبات الـ JWT (الضرورية لنظام الدخول والتسجيل الآمن)
-    implementation("io.jsonwebtoken:jjwt-api:0.12.5")
+    // 2. مكتبات الـ JWT (موحدة على نفس الإصدار)
+    implementation("io.jsonwebtoken:jjwt-api:0.12.6")
     runtimeOnly("io.jsonwebtoken:jjwt-impl:0.12.6")
-    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.5")
+    runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.12.6")
 
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
@@ -44,6 +45,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation(kotlin("test"))
 }
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
