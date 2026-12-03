@@ -81,6 +81,9 @@ class LoginService(
             roleName
         )
 
+        savedSession.accessTokenId = jwtService.extractTokenId(accessToken)
+        sessionRepository.save(savedSession)
+
         return LoginResult(
             accessToken = accessToken,
             refreshToken = refreshToken,

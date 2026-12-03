@@ -42,11 +42,17 @@ class JwtAuthenticationFilterTest {
             this.cafeteria = cafeteriaId?.let { Cafeteria(cafeteriaId = it, name = "Cafe $it") }
         }
 
-    private fun session(id: Long, owner: Person, revoked: Boolean = false) = Session().apply {
+    private fun session(
+        id: Long,
+        owner: Person,
+        revoked: Boolean = false,
+        accessTokenId: String? = null
+    ) = Session().apply {
         sessionId = id
         person = owner
         this.revoked = revoked
         expiresAt = Instant.now().plusSeconds(3600)
+        this.accessTokenId = accessTokenId
     }
 
     /**
@@ -59,10 +65,11 @@ class JwtAuthenticationFilterTest {
         revoked: Boolean = false,
         tokenRole: String = p.role?.roleName ?: "CUSTOMER"
     ): String {
+        val token = jwtService.generateAccessToken(p.email, sessionId, tokenRole)
         `when`(personRepository.findByEmailAndDeletedAtIsNull(p.email)).thenReturn(Optional.of(p))
         `when`(sessionRepository.findById(sessionId))
-            .thenReturn(Optional.of(session(sessionId, p, revoked)))
-        return jwtService.generateAccessToken(p.email, sessionId, tokenRole)
+            .thenReturn(Optional.of(session(sessionId, p, revoked, jwtService.extractTokenId(token))))
+        return token
     }
 
     /** Runs the filter and returns the Authentication seen by the next filter in the chain. */
@@ -130,10 +137,26 @@ class JwtAuthenticationFilterTest {
     fun `session belonging to another user - not authenticated`() {
         val owner = person(15, "emp1.eng@emp.com", "EMPLOYEE", 2)
         val other = person(99, "other@example.com", "CUSTOMER", null)
+        val token = jwtService.generateAccessToken(other.email, 100, "CUSTOMER")
         `when`(personRepository.findByEmailAndDeletedAtIsNull(other.email)).thenReturn(Optional.of(other))
-        `when`(sessionRepository.findById(100L)).thenReturn(Optional.of(session(100, owner)))
+        `when`(sessionRepository.findById(100L))
+            .thenReturn(Optional.of(session(100, owner, accessTokenId = jwtService.extractTokenId(token))))
 
-        assertThat(runFilter("Bearer ${jwtService.generateAccessToken(other.email, 100, "CUSTOMER")}")).isNull()
+        assertThat(runFilter("Bearer $token")).isNull()
+    }
+
+    @Test
+    fun `old access token after refresh - not authenticated`() {
+        val p = person(15, "emp1.eng@emp.com", "EMPLOYEE", 2)
+        val oldToken = signedInAs(p)
+        // A refresh issued a newer access token, so the session now stores that token's id.
+        val newToken = jwtService.generateAccessToken(p.email, 100, "EMPLOYEE")
+        `when`(sessionRepository.findById(100L))
+            .thenReturn(Optional.of(session(100, p, accessTokenId = jwtService.extractTokenId(newToken))))
+
+        assertThat(runFilter("Bearer $oldToken")).describedAs("old token").isNull()
+        SecurityContextHolder.clearContext()
+        assertThat(runFilter("Bearer $newToken")).describedAs("new token").isNotNull()
     }
 
     @Test
