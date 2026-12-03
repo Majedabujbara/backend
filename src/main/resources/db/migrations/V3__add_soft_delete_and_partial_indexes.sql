@@ -1,4 +1,4 @@
--- V3: Add soft delete columns and partial unique indexes for active records
+-- Add soft delete columns and partial unique indexes for active records
 
 ALTER TABLE cafeterias
     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP(6) NULL;
@@ -24,3 +24,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_cafeterias_name_active
 CREATE UNIQUE INDEX IF NOT EXISTS ux_cafeterias_phone_active
     ON cafeterias (phone)
     WHERE deleted_at IS NULL;
+
+-- جدول العناصر والفهارس الخاصة به
+CREATE TABLE IF NOT EXISTS items (
+                                     item_id SERIAL PRIMARY KEY,
+                                     name    VARCHAR(120)   NOT NULL,
+                                     price   NUMERIC(10, 2) NOT NULL CHECK (price > 0),
+                                     active  BOOLEAN        NOT NULL DEFAULT TRUE
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_items_name_active
+    ON items (LOWER(TRIM(name)))
+    WHERE active = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_items_active
+    ON items (active);
