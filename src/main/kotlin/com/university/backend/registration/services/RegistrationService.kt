@@ -30,7 +30,7 @@ class RegistrationService(
 
         val normalizedEmail = request.email.trim().lowercase()
 
-        if (personRepository.findByEmail(normalizedEmail).isPresent) {
+        if (personRepository.findByEmailAndDeletedAtIsNull(normalizedEmail).isPresent) {
             throw EmailAlreadyExistsException(
                 "Email already registered"
             )
