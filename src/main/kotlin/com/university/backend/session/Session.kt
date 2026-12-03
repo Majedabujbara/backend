@@ -25,6 +25,10 @@ class Session {
     @Column(name = "expires_at", nullable = false)
     var expiresAt: Instant = Instant.now()
 
+
+    @Column(name = "access_token_id", length = 64)
+    var accessTokenId: String? = null
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
         name = "person_id",

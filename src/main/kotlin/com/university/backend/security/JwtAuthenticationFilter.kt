@@ -52,7 +52,8 @@ class JwtAuthenticationFilter(
 
                 if (session == null ||
                     session.revoked ||
-                    !session.expiresAt.isAfter(Instant.now())
+                    !session.expiresAt.isAfter(Instant.now()) ||
+                    session.accessTokenId != jwtService.extractTokenId(token)
                 ) {
                     SecurityContextHolder.clearContext()
                     filterChain.doFilter(request, response)

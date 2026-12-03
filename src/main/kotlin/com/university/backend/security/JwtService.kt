@@ -80,6 +80,11 @@ class JwtService(
             .payload
     }
 
+    // Extract the token's unique id (jti)
+    fun extractTokenId(token: String): String {
+        return parseToken(token).id
+    }
+
     // 4. Extract Session ID
     fun extractSessionId(token: String): Long {
         return Jwts.parser()
