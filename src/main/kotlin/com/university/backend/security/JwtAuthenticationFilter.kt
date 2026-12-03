@@ -1,20 +1,22 @@
-
 package com.university.backend.security
 
 import com.university.backend.person.PersonRepository
+import com.university.backend.session.SessionRepository
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
-import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.authority.SimpleGrantedAuthority
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
+import java.time.Instant
 
 @Component
 class JwtAuthenticationFilter(
     private val jwtService: JwtService,
-    private val personRepository: PersonRepository
+    private val personRepository: PersonRepository,
+    private val sessionRepository: SessionRepository
 ) : OncePerRequestFilter() {
 
     override fun doFilterInternal(
@@ -33,41 +35,73 @@ class JwtAuthenticationFilter(
         val token = authHeader.substring(7)
 
         try {
-            if (jwtService.isTokenValid(token)) {
-
-                val email = jwtService.extractUsername(token)
-
-                if (SecurityContextHolder.getContext().authentication == null) {
-
-                    val person = personRepository.findByEmail(email)
-                        .orElse(null)
-
-                    if (person != null) {
-
-                        val roleName = person.role?.roleName
-
-                        val authorities = if (roleName != null) {
-                            listOf(
-                                SimpleGrantedAuthority("ROLE_$roleName")
-                            )
-                        } else {
-                            emptyList()
-                        }
-
-                        val authentication =
-                            UsernamePasswordAuthenticationToken(
-                                email,
-                                null,
-                                authorities
-                            )
-
-                        SecurityContextHolder.getContext()
-                            .authentication = authentication
-                    }
-                }
+            if (!jwtService.isAccessTokenValid(token)) {
+                SecurityContextHolder.clearContext()
+                filterChain.doFilter(request, response)
+                return
             }
+
+            val email = jwtService.extractUsername(token)
+            val sessionId = jwtService.extractSessionId(token)
+            val tokenRole = jwtService.extractRole(token)
+
+            if (SecurityContextHolder.getContext().authentication == null) {
+
+                val session = sessionRepository.findById(sessionId)
+                    .orElse(null)
+
+                if (session == null ||
+                    session.revoked ||
+                    !session.expiresAt.isAfter(Instant.now()) ||
+                    session.accessTokenId != jwtService.extractTokenId(token)
+                ) {
+                    SecurityContextHolder.clearContext()
+                    filterChain.doFilter(request, response)
+                    return
+                }
+
+                val person = personRepository.findByEmailAndDeletedAtIsNull(email)
+                    .orElse(null)
+
+                if (person == null || session.person.id != person.id) {
+                    SecurityContextHolder.clearContext()
+                    filterChain.doFilter(request, response)
+                    return
+                }
+
+                val roleName = person.role?.roleName
+
+                if (roleName == null || roleName != tokenRole) {
+                    SecurityContextHolder.clearContext()
+                    filterChain.doFilter(request, response)
+                    return
+                }
+
+                val authorities = listOf(
+                    SimpleGrantedAuthority("ROLE_$tokenRole")
+                )
+
+                val currentUser = JwtAuthenticatedUser(
+                    userId = requireNotNull(person.id),
+                    email = person.email,
+                    role = tokenRole,
+                    cafeteriaId = person.cafeteria?.cafeteriaId
+                )
+
+                val authentication =
+                    UsernamePasswordAuthenticationToken(
+                        currentUser,
+                        null,
+                        authorities
+                    )
+
+                SecurityContextHolder.getContext().authentication =
+                    authentication
+            }
+
         } catch (e: Exception) {
             SecurityContextHolder.clearContext()
+            logger.warn("JWT authentication failed", e)
         }
 
         filterChain.doFilter(request, response)
