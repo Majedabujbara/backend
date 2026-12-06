@@ -68,12 +68,8 @@ class SecurityConfig(
 
                 auth.requestMatchers("/api/roles/**").hasRole("ADMIN")
                 auth.requestMatchers(
-                    HttpMethod.GET,
-                    "/api/employee/inventory/history"
-                ).hasRole("EMPLOYEE")
-                auth.requestMatchers(
-                    "/api/cafeterias/*/stock",
-                    "/api/cafeterias/*/stock/**"
+                    "/api/employee/inventory",
+                    "/api/employee/inventory/**"
                 ).hasRole("EMPLOYEE")
                 auth.anyRequest().authenticated()
             }

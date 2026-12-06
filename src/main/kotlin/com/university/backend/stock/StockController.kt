@@ -30,12 +30,10 @@ class StockController(
 
     @PostMapping("/{stockId}/replenish")
     fun replenishStock(
-        @PathVariable cafeteriaId: Int,
         @PathVariable stockId: Int,
         @Valid @RequestBody request: ReplenishStockRequest
     ): ResponseEntity<StockResponse> {
         val updatedStock = stockService.replenishStock(
-            cafeteriaId,
             stockId,
             request
         )

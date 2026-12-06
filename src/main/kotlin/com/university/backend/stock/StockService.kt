@@ -48,7 +48,7 @@ class StockService(
         val cafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
-        val itemId = request.itemId
+        val itemId = request.catalogItemId
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Item ID is required")
         val initialQuantity = request.initialQuantity
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Initial quantity is required")
@@ -86,25 +86,31 @@ class StockService(
         return savedStock.toResponse(cafeteriaId)
     }
 
+
     @Transactional
     fun replenishStock(
-        cafeteriaId: Int,
         stockId: Int,
         request: ReplenishStockRequest
     ): StockResponse {
 
-        val employee = getAuthenticatedEmployee(cafeteriaId)
+        val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
 
-        val addedQuantity = request.addedQuantity
+        val cafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Added quantity is required"
+                HttpStatus.NOT_FOUND,
+                "Cafeteria not found"
             )
 
-        if (addedQuantity <= 0) {
+        val quantityToAdd = request.quantityToAdd
+            ?: throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Quantity to add is required"
+            )
+
+        if (quantityToAdd <= 0) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
-                "Added quantity must be greater than zero"
+                "Quantity to add must be greater than zero"
             )
         }
 
@@ -116,7 +122,7 @@ class StockService(
         if (stock.cafeteria?.cafeteriaId != cafeteriaId) {
             throw ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Stock does not belong to this cafeteria"
+                "Stock does not belong to your cafeteria"
             )
         }
 
@@ -139,14 +145,14 @@ class StockService(
 
         val previousQuantity = stock.quantity
 
-        if (addedQuantity > Int.MAX_VALUE - previousQuantity) {
+        if (quantityToAdd > Int.MAX_VALUE - previousQuantity) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "Stock quantity exceeds the maximum allowed value"
             )
         }
 
-        val newQuantity = previousQuantity + addedQuantity
+        val newQuantity = previousQuantity + quantityToAdd
 
         stock.quantity = newQuantity
         stockRepository.save(stock)
