@@ -67,6 +67,10 @@ class SecurityConfig(
                 auth.requestMatchers(HttpMethod.DELETE, "/api/cafeterias/**").hasRole("ADMIN")
 
                 auth.requestMatchers("/api/roles/**").hasRole("ADMIN")
+                auth.requestMatchers(
+                    "/api/employee/inventory",
+                    "/api/employee/inventory/**"
+                ).hasRole("EMPLOYEE")
                 auth.anyRequest().authenticated()
             }
             .formLogin { it.disable() }
