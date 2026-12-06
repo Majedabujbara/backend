@@ -12,6 +12,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import com.university.backend.stock.dtos.ReplenishStockRequest
 
 interface StockHistoryRecorder {
     fun recordStockChange(
@@ -40,6 +41,51 @@ class StockService(
             .map { stock -> stock.toResponse(cafeteriaId) }
     }
 
+    @Transactional
+    fun replenishStock(stockId: Int, request: ReplenishStockRequest): StockResponse {
+        val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
+
+        val quantityToAdd = request.quantityToAdd
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity to add is required")
+
+        if (quantityToAdd <= 0) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity to add must be greater than zero")
+        }
+
+        val stock = stockRepository.findByIdForUpdate(stockId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Stock record not found") }
+
+        if (!stock.active) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "Stock record is inactive")
+        }
+
+        val stockCafeteriaId = stock.cafeteria?.cafeteriaId
+        if (stockCafeteriaId != cafeteriaId) {
+            throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You are not authorized to replenish another cafeteria's stock"
+            )
+        }
+
+        val previousQuantity = stock.quantity
+        val newQuantity = previousQuantity + quantityToAdd
+        stock.quantity = newQuantity
+
+        val updatedStock = stockRepository.save(stock)
+
+        employee.id?.let { empId ->
+            stockHistoryRecorder?.recordStockChange(
+                stock = updatedStock,
+                employeeId = empId,
+                previousQuantity = previousQuantity,
+                newQuantity = newQuantity
+            )
+        }
+
+        return updatedStock.toResponse(cafeteriaId)
+    }
     @Transactional
     fun addItemToMyStock(request: AddStockRequest): StockResponse {
         val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()

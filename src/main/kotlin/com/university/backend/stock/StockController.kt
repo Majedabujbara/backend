@@ -1,6 +1,7 @@
 package com.university.backend.stock
 
 import com.university.backend.stock.dtos.AddStockRequest
+import com.university.backend.stock.dtos.ReplenishStockRequest
 import com.university.backend.stock.dtos.StockResponse
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -25,5 +26,13 @@ class StockController(
     ): ResponseEntity<StockResponse> {
         val createdStock = stockService.addItemToMyStock(request)
         return ResponseEntity.status(HttpStatus.CREATED).body(createdStock)
+    }
+    @PostMapping("/{stockId}/replenish")
+    open fun replenishStock(
+        @PathVariable stockId: Int,
+        @Valid @RequestBody request: ReplenishStockRequest
+    ): ResponseEntity<StockResponse> {
+        val updatedStock = stockService.replenishStock(stockId, request)
+        return ResponseEntity.ok(updatedStock)
     }
 }
