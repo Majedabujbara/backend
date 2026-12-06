@@ -8,25 +8,22 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 
 @RestController
-@RequestMapping("/api/cafeterias/{cafeteriaId}/stock")
+@RequestMapping("/api/employee/inventory")
 class StockController(
     private val stockService: StockService
 ) {
 
     @GetMapping
-    fun getCafeteriaStock(
-        @PathVariable cafeteriaId: Int
-    ): ResponseEntity<List<StockResponse>> {
-        val stockList = stockService.getCafeteriaStock(cafeteriaId)
+    fun getMyCafeteriaStock(): ResponseEntity<List<StockResponse>> {
+        val stockList = stockService.getMyCafeteriaStock()
         return ResponseEntity.ok(stockList)
     }
 
     @PostMapping
-    fun addItemToStock(
-        @PathVariable cafeteriaId: Int,
+    fun addItemToMyStock(
         @Valid @RequestBody request: AddStockRequest
     ): ResponseEntity<StockResponse> {
-        val createdStock = stockService.addItemToStock(cafeteriaId, request)
+        val createdStock = stockService.addItemToMyStock(request)
         return ResponseEntity.status(HttpStatus.CREATED).body(createdStock)
     }
 }
