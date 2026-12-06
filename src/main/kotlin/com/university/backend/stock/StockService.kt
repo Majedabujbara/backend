@@ -11,6 +11,7 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import com.university.backend.stock.dtos.ReplenishStockRequest
 
 interface StockHistoryRecorder {
     fun recordStockChange(
@@ -27,8 +28,9 @@ class StockService(
     private val itemRepository: ItemRepository,
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
-    private val stockHistoryRecorder: StockHistoryRecorder? = null
-) {
+    private val stockHistoryRecorder: StockHistoryRecorder
+)
+{
 
     fun getCafeteriaStock(cafeteriaId: Int): List<StockResponse> {
         getAuthenticatedEmployee(cafeteriaId)
@@ -69,16 +71,95 @@ class StockService(
             }
         )
 
-        employee.id?.let { empId ->
-            stockHistoryRecorder?.recordStockChange(
-                stock = savedStock,
-                employeeId = empId,
-                previousQuantity = 0,
-                newQuantity = initialQuantity
+        val employeeId = employee.id
+            ?: throw IllegalStateException("Employee ID cannot be null")
+
+        stockHistoryRecorder.recordStockChange(
+            stock = savedStock,
+            employeeId = employeeId,
+            previousQuantity = 0,
+            newQuantity = initialQuantity
+        )
+
+        return savedStock.toResponse(cafeteriaId)
+    }
+
+    @Transactional
+    fun replenishStock(
+        cafeteriaId: Int,
+        stockId: Int,
+        request: ReplenishStockRequest
+    ): StockResponse {
+
+        val employee = getAuthenticatedEmployee(cafeteriaId)
+
+        val addedQuantity = request.addedQuantity
+            ?: throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Added quantity is required"
+            )
+
+        if (addedQuantity <= 0) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Added quantity must be greater than zero"
             )
         }
 
-        return savedStock.toResponse(cafeteriaId)
+        val stock = stockRepository.findByIdForUpdate(stockId)
+            .orElseThrow {
+                ResponseStatusException(HttpStatus.NOT_FOUND, "Stock not found")
+            }
+
+        if (stock.cafeteria?.cafeteriaId != cafeteriaId) {
+            throw ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Stock does not belong to this cafeteria"
+            )
+        }
+
+        if (!stock.active) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Stock is inactive"
+            )
+        }
+
+        val item = stock.item
+            ?: throw IllegalStateException("Stock item cannot be null")
+
+        if (!item.active) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Item is inactive in catalog"
+            )
+        }
+
+        val previousQuantity = stock.quantity
+
+        if (addedQuantity > Int.MAX_VALUE - previousQuantity) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Stock quantity exceeds the maximum allowed value"
+            )
+        }
+
+        val newQuantity = previousQuantity + addedQuantity
+
+        stock.quantity = newQuantity
+        stockRepository.save(stock)
+
+        val employeeId = employee.id
+            ?: throw IllegalStateException("Employee ID cannot be null")
+
+        stockHistoryRecorder.recordStockChange(
+            stock = stock,
+            employeeId = employeeId,
+            previousQuantity = previousQuantity,
+            newQuantity = newQuantity
+        )
+
+        return stock.toResponse(cafeteriaId)
     }
 
     private fun getAuthenticatedEmployee(targetCafeteriaId: Int): Person {
