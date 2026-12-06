@@ -1,5 +1,6 @@
 package com.university.backend.stock
 
+import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
 import com.university.backend.item.ItemRepository
 import com.university.backend.person.Person
@@ -30,16 +31,20 @@ class StockService(
     private val stockHistoryRecorder: StockHistoryRecorder? = null
 ) {
 
-    fun getCafeteriaStock(cafeteriaId: Int): List<StockResponse> {
-        getAuthenticatedEmployee(cafeteriaId)
+    fun getMyCafeteriaStock(): List<StockResponse> {
+        val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
         return stockRepository.findAllByCafeteria_CafeteriaIdAndActiveTrue(cafeteriaId)
             .map { stock -> stock.toResponse(cafeteriaId) }
     }
 
     @Transactional
-    fun addItemToStock(cafeteriaId: Int, request: AddStockRequest): StockResponse {
-        val employee = getAuthenticatedEmployee(cafeteriaId)
+    fun addItemToMyStock(request: AddStockRequest): StockResponse {
+        val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
         val itemId = request.itemId
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Item ID is required")
@@ -49,9 +54,6 @@ class StockService(
         if (initialQuantity <= 0) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Initial quantity must be greater than zero")
         }
-
-        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found or inactive") }
 
         val item = itemRepository.findByItemIdAndActiveTrue(itemId)
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Item not found or not active in catalog")
@@ -81,7 +83,7 @@ class StockService(
         return savedStock.toResponse(cafeteriaId)
     }
 
-    private fun getAuthenticatedEmployee(targetCafeteriaId: Int): Person {
+    private fun getAuthenticatedEmployeeAndCafeteria(): Pair<Person, Cafeteria> {
         val auth = SecurityContextHolder.getContext().authentication
         val email = auth?.name
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User is not authenticated")
@@ -101,11 +103,10 @@ class StockService(
         val assignedCafeteriaId = person.cafeteria?.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Employee is not assigned to any cafeteria")
 
-        if (assignedCafeteriaId != targetCafeteriaId) {
-            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You are not authorized to access another cafeteria's stock")
-        }
+        val activeCafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(assignedCafeteriaId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found or inactive") }
 
-        return person
+        return person to activeCafeteria
     }
 
     private fun Stock.toResponse(cafeteriaId: Int): StockResponse {
