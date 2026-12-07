@@ -15,7 +15,7 @@ data class RegisterRequest(
     val fullName: String,
 
     @field:NotBlank(message = "Phone number is required")
-    @field:Size(max = 20, message = "Phone number must not exceed 20 characters")
+    @field:Size(min = 10, max = 10, message = "Phone number must be exactly 10 digits")
     @field:Pattern(
         regexp = "^07[789]\\d{7}$",
         message = "Phone number must be a valid 10-digit Jordanian number starting with 077, 078, or 079"
@@ -31,6 +31,7 @@ data class RegisterRequest(
     val email: String,
 
     @field:NotBlank(message = "Password is required")
+    @field:Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
     @field:Pattern(
         regexp = "^(?=.*[A-Z])(?=.*\\d)(?=.*[!@#$%^&*_`?]).{8,}$",
         message = "Password must be at least 8 characters, include at least 1 uppercase letter, 1 digit, and 1 special character"
