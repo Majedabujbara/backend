@@ -15,18 +15,21 @@ class CafeteriaController(
 
     // ================= ADMIN CAFETERIA MANAGEMENT (/api/admin/cafeterias) =================
 
+    // الأدمن يعرض جميع الكافيتريات الفعالة
     @GetMapping("/api/admin/cafeterias")
     @PreAuthorize("hasRole('ADMIN')")
     fun getAllAdminCafeterias(): List<Cafeteria> {
         return cafeteriaService.getAllCafeterias()
     }
 
+    // الأدمن يعرض تفاصيل كافيتريا محددة مع موظفيها الفعالين
     @GetMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     fun getAdminCafeteriaById(@PathVariable id: Int): CafeteriaDetailResponse {
         return cafeteriaService.getCafeteriaById(id)
     }
 
+    // الأدمن ينشئ كافيتريا جديدة
     @PostMapping("/api/admin/cafeterias")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
@@ -34,6 +37,7 @@ class CafeteriaController(
         return cafeteriaService.createCafeteria(request)
     }
 
+    // الأدمن يعدّل بيانات كافيتريا قائمة
     @PutMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     fun updateCafeteria(
@@ -43,6 +47,7 @@ class CafeteriaController(
         return cafeteriaService.updateCafeteria(id, request)
     }
 
+    // الأدمن يحذف كافيتريا حذفاً ناعماً مع تعطيل موظفيها
     @DeleteMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -68,7 +73,7 @@ class CafeteriaController(
         return cafeteriaService.getActiveCafeteriasForCustomer()
     }
 
-    // العميل يعرض منيو الكافيتريا المختارة (سنربط منطق الأصناف المتوفرة quantity > 0 في مرحلة السبرينت)
+    // العميل يعرض منيو الكافيتريا المختارة (سيُستكمل إرجاع الأصناف المتوفرة quantity > 0 دون الكمية الدقيقة)
     @GetMapping("/api/customer/cafeterias/{cafeteriaId}/menu")
     @PreAuthorize("hasRole('CUSTOMER')")
     fun getCustomerCafeteriaMenu(@PathVariable cafeteriaId: Int): Any {
