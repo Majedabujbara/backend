@@ -1,6 +1,7 @@
 package com.university.backend.item
 
 import com.university.backend.item.dto.CreateItemRequest
+import com.university.backend.item.dto.ItemResponse
 import com.university.backend.item.dto.UpdateItemRequest
 import com.university.backend.item.exceptions.ItemNotFoundException
 import org.springframework.stereotype.Service
@@ -9,7 +10,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 
 @Service
- class ItemService(
+class ItemService(
     private val itemRepository: ItemRepository
 ) {
 

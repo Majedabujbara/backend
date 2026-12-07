@@ -8,6 +8,7 @@ import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
 import com.university.backend.session.SessionRepository
+import com.university.backend.stock.StockRepository
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -20,10 +21,10 @@ class CafeteriaService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val currentUserProvider: CurrentUserProvider,
     private val personRepository: PersonRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val stockRepository: StockRepository
 ) {
 
-    // عرض الكافيتريات الفعالة (للموظف كافيتريته فقط، ولباقي الأدوار المخولة كل الكافيتريات الفعالة)
     @Transactional(readOnly = true)
     fun getAllCafeterias(): List<Cafeteria> {
         return if (currentUserProvider.role.equals("EMPLOYEE", ignoreCase = true)) {
@@ -33,7 +34,6 @@ class CafeteriaService(
         }
     }
 
-    // عرض تفاصيل كافيتريا محددة مع الموظفين الفعالين المرتبطين بها
     @Transactional(readOnly = true)
     fun getCafeteriaById(id: Int): CafeteriaDetailResponse {
         val cafeteria = getCafeteriaEntityById(id)
@@ -58,68 +58,60 @@ class CafeteriaService(
         )
     }
 
-    // إرجاع تفاصيل الكافيتريا المسندة للموظف الحالي
     @Transactional(readOnly = true)
     fun getMyCafeteria(): CafeteriaDetailResponse {
-        val assignedCafeteriaId = currentUserProvider.requireCafeteriaId()
-        return getCafeteriaById(assignedCafeteriaId)
+        return getCafeteriaById(currentUserProvider.requireCafeteriaId())
     }
 
-    // إرجاع الكافيتريات الفعالة للعميل لاختيار كافيتريا
     @Transactional(readOnly = true)
     fun getActiveCafeteriasForCustomer(): List<Cafeteria> {
         return cafeteriaRepository.findAllByDeletedAtIsNull()
     }
 
-    // التحقق من صلاحية الكافيتريا المختارة للعميل (سيُستكمل إرجاع الأصناف المتوفرة quantity > 0 في خطوة منيو العميل)
     @Transactional(readOnly = true)
     fun getCustomerMenu(cafeteriaId: Int): Map<String, Any> {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
             .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
 
+        val menuItems = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
+            .filter { stock -> stock.quantity > 0 && stock.item != null }
+            .map { stock ->
+                val item = requireNotNull(stock.item)
+                mapOf(
+                    "itemId" to (item.itemId ?: 0),
+                    "name" to item.name,
+                    "price" to item.price,
+                    "available" to true
+                )
+            }
+
         return mapOf(
             "cafeteriaId" to requireNotNull(cafeteria.cafeteriaId),
             "cafeteriaName" to cafeteria.name,
-            "items" to emptyList<Any>()
+            "items" to menuItems
         )
     }
 
-    // إنشاء كافيتريا جديدة بعد التحقق من عدم تكرار الاسم أو الهاتف بين الكافيتريات الفعالة
     @Transactional
     fun createCafeteria(request: CreateCafeteriaRequest): Cafeteria {
         val name = request.name.trim()
         val phone = request.phone.trim()
-
-        if (cafeteriaRepository.existsByNameIgnoreCaseAndDeletedAtIsNull(name)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria name already exists")
-        }
-        if (cafeteriaRepository.existsByPhoneAndDeletedAtIsNull(phone)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria phone already exists")
-        }
-
+        validateUniqueCafeteria(name = name, phone = phone, excludeId = null)
         return cafeteriaRepository.save(Cafeteria(name = name, phone = phone))
     }
 
-    // تعديل بيانات كافيتريا قائمة مع التحقق من عدم التكرار مع كافيتريات فعالة أخرى
     @Transactional
     fun updateCafeteria(id: Int, request: UpdateCafeteriaRequest): Cafeteria {
         val cafeteria = getCafeteriaEntityById(id)
         val name = request.name.trim()
         val phone = request.phone.trim()
-
-        if (cafeteriaRepository.existsByNameIgnoreCaseAndCafeteriaIdNotAndDeletedAtIsNull(name, id)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria name already exists")
-        }
-        if (cafeteriaRepository.existsByPhoneAndCafeteriaIdNotAndDeletedAtIsNull(phone, id)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria phone already exists")
-        }
+        validateUniqueCafeteria(name = name, phone = phone, excludeId = id)
 
         cafeteria.name = name
         cafeteria.phone = phone
         return cafeteriaRepository.save(cafeteria)
     }
 
-    // حذف كافيتريا حذفاً ناعماً وتعطيل الموظفين المرتبطين بها وإبطال جلساتهم
     @Transactional
     fun deleteCafeteria(id: Int) {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
@@ -144,7 +136,26 @@ class CafeteriaService(
         cafeteriaRepository.save(cafeteria)
     }
 
-    // دالة داخلية تجلب الكافيتريا الفعالة وتمنع الموظف من الوصول لكافيتريا غير المسندة له
+    private fun validateUniqueCafeteria(name: String, phone: String, excludeId: Int?) {
+        val nameExists = if (excludeId == null) {
+            cafeteriaRepository.existsByNameIgnoreCaseAndDeletedAtIsNull(name)
+        } else {
+            cafeteriaRepository.existsByNameIgnoreCaseAndCafeteriaIdNotAndDeletedAtIsNull(name, excludeId)
+        }
+        if (nameExists) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria name already exists")
+        }
+
+        val phoneExists = if (excludeId == null) {
+            cafeteriaRepository.existsByPhoneAndDeletedAtIsNull(phone)
+        } else {
+            cafeteriaRepository.existsByPhoneAndCafeteriaIdNotAndDeletedAtIsNull(phone, excludeId)
+        }
+        if (phoneExists) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Cafeteria phone already exists")
+        }
+    }
+
     private fun getCafeteriaEntityById(id: Int): Cafeteria {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
             CafeteriaNotFoundException("Cafeteria with ID $id not found")
