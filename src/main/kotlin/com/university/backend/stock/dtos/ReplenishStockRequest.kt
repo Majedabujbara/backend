@@ -5,8 +5,8 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull
 
 data class ReplenishStockRequest(
-    @field:NotNull(message = "Quantity to add is required")
-    @field:Min(value = 1, message = "Quantity to add must be at least 1")
-    @field:Max(value = 10000, message = "Quantity to add must not exceed 10000")
-    val quantityToAdd: Int?
+    @field:NotNull(message = "Quantity is required")
+    @field:Min(value = 1, message = "Added quantity must be a positive integer")
+    @field:Max(value = 10000, message = "Quantity must not exceed 10000")
+    val quantity: Int? = null
 )

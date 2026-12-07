@@ -3,9 +3,11 @@ package com.university.backend.stock
 import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
 import com.university.backend.item.ItemRepository
+import com.university.backend.item.ItemResponse
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
 import com.university.backend.stock.dtos.AddStockRequest
+import com.university.backend.stock.dtos.ReplenishStockRequest
 import com.university.backend.stock.dtos.StockResponse
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
@@ -175,7 +177,7 @@ class StockService(
         val email = auth?.name
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED, "User is not authenticated")
 
-        val person = personRepository.findByEmail(email)
+        val person = personRepository.findByEmailAndDeletedAtIsNull(email)
             .orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED, "Employee account not found") }
 
         if (person.deletedAt != null) {
@@ -211,4 +213,70 @@ class StockService(
             stockActive = this.active
         )
     }
+
+
+    fun getAvailableItemsForMyCafeteria(): List<ItemResponse> {
+        val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
+
+        val alreadyStocked = stockRepository.findItemIdsByCafeteriaId(cafeteriaId).toSet()
+
+        return itemRepository.findAllByActiveTrueOrderByItemIdAsc()
+            .filter { it.itemId !in alreadyStocked }
+            .map { ItemResponse.from(it) }
+    }
+
+    @Transactional
+    fun replenishMyStock(stockId: Int, request: ReplenishStockRequest): StockResponse {
+        val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
+
+        val added = request.quantity
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity is required")
+        if (added <= 0) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Added quantity must be a positive integer")
+        }
+
+        // Locks the row until commit (see StockRepository.findByIdForUpdate).
+        val stock = stockRepository.findByIdForUpdate(stockId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Stock record not found")
+
+        if (stock.cafeteria?.cafeteriaId != cafeteriaId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot modify another cafeteria's stock")
+        }
+        if (!stock.active) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This stock record is no longer available")
+        }
+        val item = stock.item ?: throw IllegalStateException("Stock item cannot be null")
+        if (!item.active) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Item was removed from the catalog and cannot be replenished")
+        }
+
+        val previousQuantity = stock.quantity
+        val newQuantity = try {
+            Math.addExact(previousQuantity, added)
+        } catch (e: ArithmeticException) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity is too large")
+        }
+
+        // Increment, never replace.
+        stock.quantity = newQuantity
+        val saved = stockRepository.save(stock)
+
+        // Same transaction: the quantity change and the history record succeed or fail together.
+        employee.id?.let { empId ->
+            stockHistoryRecorder?.recordStockChange(
+                stock = saved,
+                employeeId = empId,
+                previousQuantity = previousQuantity,
+                newQuantity = newQuantity
+            )
+        }
+
+        return saved.toResponse(cafeteriaId)
+    }
+
+
 }
