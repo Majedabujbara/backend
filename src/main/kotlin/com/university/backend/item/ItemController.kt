@@ -70,4 +70,5 @@ class ItemController(
     fun getEmployeeCatalogItemById(@PathVariable itemId: Int): ResponseEntity<ItemResponse> {
         return ResponseEntity.ok(itemService.getActiveItemById(itemId))
     }
+
 }
