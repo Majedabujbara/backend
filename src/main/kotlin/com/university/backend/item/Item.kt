@@ -11,10 +11,12 @@ class Item(
     @Column(name = "item_id")
     var itemId: Int? = null,
 
+    // اسم الصنف: حد أقصى 120 حرفاً مطابق لـ CreateItemRequest و UpdateItemRequest
     @Column(name = "name", nullable = false, length = 120)
     var name: String = "",
 
-    @Column(name = "price", nullable = false, precision = 10, scale = 2)
+    // سعر الصنف: بحد أقصى 999.99 (3 خانات صحيحة وخانتان عشريتان)
+    @Column(name = "price", nullable = false, precision = 5, scale = 2)
     var price: BigDecimal = BigDecimal.ZERO,
 
     @Column(name = "active", nullable = false)

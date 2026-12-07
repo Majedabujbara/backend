@@ -23,6 +23,7 @@ class CafeteriaService(
     private val sessionRepository: SessionRepository
 ) {
 
+    // عرض الكافيتريات الفعالة (للموظف كافيتريته فقط، ولباقي الأدوار المخولة كل الكافيتريات الفعالة)
     @Transactional(readOnly = true)
     fun getAllCafeterias(): List<Cafeteria> {
         return if (currentUserProvider.role.equals("EMPLOYEE", ignoreCase = true)) {
@@ -32,6 +33,7 @@ class CafeteriaService(
         }
     }
 
+    // عرض تفاصيل كافيتريا محددة مع الموظفين الفعالين المرتبطين بها
     @Transactional(readOnly = true)
     fun getCafeteriaById(id: Int): CafeteriaDetailResponse {
         val cafeteria = getCafeteriaEntityById(id)
@@ -56,6 +58,33 @@ class CafeteriaService(
         )
     }
 
+    // إرجاع تفاصيل الكافيتريا المسندة للموظف الحالي
+    @Transactional(readOnly = true)
+    fun getMyCafeteria(): CafeteriaDetailResponse {
+        val assignedCafeteriaId = currentUserProvider.requireCafeteriaId()
+        return getCafeteriaById(assignedCafeteriaId)
+    }
+
+    // إرجاع الكافيتريات الفعالة للعميل لاختيار كافيتريا
+    @Transactional(readOnly = true)
+    fun getActiveCafeteriasForCustomer(): List<Cafeteria> {
+        return cafeteriaRepository.findAllByDeletedAtIsNull()
+    }
+
+    // التحقق من صلاحية الكافيتريا المختارة للعميل (سيُستكمل إرجاع الأصناف المتوفرة quantity > 0 في خطوة منيو العميل)
+    @Transactional(readOnly = true)
+    fun getCustomerMenu(cafeteriaId: Int): Map<String, Any> {
+        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
+            .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
+
+        return mapOf(
+            "cafeteriaId" to requireNotNull(cafeteria.cafeteriaId),
+            "cafeteriaName" to cafeteria.name,
+            "items" to emptyList<Any>()
+        )
+    }
+
+    // إنشاء كافيتريا جديدة بعد التحقق من عدم تكرار الاسم أو الهاتف بين الكافيتريات الفعالة
     @Transactional
     fun createCafeteria(request: CreateCafeteriaRequest): Cafeteria {
         val name = request.name.trim()
@@ -71,6 +100,7 @@ class CafeteriaService(
         return cafeteriaRepository.save(Cafeteria(name = name, phone = phone))
     }
 
+    // تعديل بيانات كافيتريا قائمة مع التحقق من عدم التكرار مع كافيتريات فعالة أخرى
     @Transactional
     fun updateCafeteria(id: Int, request: UpdateCafeteriaRequest): Cafeteria {
         val cafeteria = getCafeteriaEntityById(id)
@@ -89,6 +119,7 @@ class CafeteriaService(
         return cafeteriaRepository.save(cafeteria)
     }
 
+    // حذف كافيتريا حذفاً ناعماً وتعطيل الموظفين المرتبطين بها وإبطال جلساتهم
     @Transactional
     fun deleteCafeteria(id: Int) {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
@@ -113,6 +144,7 @@ class CafeteriaService(
         cafeteriaRepository.save(cafeteria)
     }
 
+    // دالة داخلية تجلب الكافيتريا الفعالة وتمنع الموظف من الوصول لكافيتريا غير المسندة له
     private fun getCafeteriaEntityById(id: Int): Cafeteria {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
             CafeteriaNotFoundException("Cafeteria with ID $id not found")

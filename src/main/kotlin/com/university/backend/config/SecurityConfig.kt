@@ -43,9 +43,11 @@ class SecurityConfig(
             .cors { it.configurationSource(corsConfigurationSource()) }
             .csrf { it.disable() }
             .sessionManagement {
+                // Stateless JWT: لا نعتمد على HTTP Session لحفظ حالة الدخول
                 it.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             }
             .exceptionHandling {
+                // غياب التوكن أو انتهاؤه أو بطلانه يرجع 401 بوضوح
                 it.authenticationEntryPoint { _, response, _ ->
                     response.status = HttpServletResponse.SC_UNAUTHORIZED
                     response.contentType = MediaType.APPLICATION_JSON_VALUE
@@ -55,22 +57,24 @@ class SecurityConfig(
             .authorizeHttpRequests { auth ->
                 auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                // مسارات المصادقة العامة
                 auth.requestMatchers(
                     "/api/auth/register",
                     "/api/auth/login",
                     "/api/auth/refresh"
                 ).permitAll()
 
-                auth.requestMatchers("/api/admin/**").hasRole("ADMIN")
-                auth.requestMatchers(HttpMethod.POST, "/api/cafeterias").hasRole("ADMIN")
-                auth.requestMatchers(HttpMethod.PUT, "/api/cafeterias/**").hasRole("ADMIN")
-                auth.requestMatchers(HttpMethod.DELETE, "/api/cafeterias/**").hasRole("ADMIN")
+                // مسارات الأدمن والأدوار الموحدة
+                auth.requestMatchers("/api/admin/**", "/api/roles/**").hasRole("ADMIN")
 
-                auth.requestMatchers("/api/roles/**").hasRole("ADMIN")
-                auth.requestMatchers(
-                    "/api/employee/inventory",
-                    "/api/employee/inventory/**"
-                ).hasRole("EMPLOYEE")
+                // مسارات الموظف الموحدة (المخزون، التجديد، السجل، وقراءة الكتالوج الفعال)
+                auth.requestMatchers("/api/employee/**").hasRole("EMPLOYEE")
+
+                // مسارات العميل الموحدة (الكافيتريات الفعالة والمنيو المتوفرة)
+                auth.requestMatchers("/api/customer/**").hasRole("CUSTOMER")
+
+                // أي مسار موثق آخر (مثل /api/auth/me و /api/users/me و /api/users/change-password) يتطلب توكناً صحيحاً
                 auth.anyRequest().authenticated()
             }
             .formLogin { it.disable() }

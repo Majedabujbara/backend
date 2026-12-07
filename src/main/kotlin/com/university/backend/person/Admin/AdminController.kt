@@ -3,10 +3,8 @@ package com.university.backend.person.Admin
 import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
 import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
-import com.university.backend.person.Admin.dtos.CreateCustomerRequest
 import com.university.backend.person.Admin.dtos.CreateEmployeeRequest
 import com.university.backend.person.Admin.dtos.EmployeeResponse
-import com.university.backend.person.Admin.dtos.UpdateCustomerRequest
 import com.university.backend.person.Admin.dtos.UpdateEmployeeRequest
 import com.university.backend.person.dtos.UserResponse
 import jakarta.validation.Valid
@@ -21,6 +19,8 @@ import org.springframework.web.bind.annotation.*
 class AdminController(
     private val adminService: AdminService
 ) {
+
+    // ================= EMPLOYEES =================
 
     @GetMapping("/employees")
     fun getAllEmployees(): ResponseEntity<List<EmployeeResponse>> {
@@ -59,6 +59,9 @@ class AdminController(
         return ResponseEntity.noContent().build()
     }
 
+    // ================= CUSTOMERS (VIEW & SOFT DELETE ONLY) =================
+
+    // الأدمن يعرض العملاء ويحذفهم ناعماً فقط؛ ولا ينشئ أو يعدّل حسابات العملاء
     @GetMapping("/customers")
     fun getAllCustomers(): ResponseEntity<List<UserResponse>> {
         return ResponseEntity.ok(adminService.getAllCustomers())
@@ -69,24 +72,13 @@ class AdminController(
         return ResponseEntity.ok(adminService.getCustomerById(customerId))
     }
 
-    @PostMapping("/customers")
-    fun createCustomer(@Valid @RequestBody request: CreateCustomerRequest): ResponseEntity<UserResponse> {
-        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCustomer(request))
-    }
-
-    @PutMapping("/customers/{customerId}")
-    fun updateCustomer(
-        @PathVariable customerId: Long,
-        @Valid @RequestBody request: UpdateCustomerRequest
-    ): ResponseEntity<UserResponse> {
-        return ResponseEntity.ok(adminService.updateCustomer(customerId, request))
-    }
-
     @DeleteMapping("/customers/{customerId}")
     fun deleteCustomer(@PathVariable customerId: Long): ResponseEntity<Void> {
         adminService.softDeleteCustomer(customerId)
         return ResponseEntity.noContent().build()
     }
+
+    // ================= CAFETERIAS =================
 
     @GetMapping("/cafeterias")
     fun getAllCafeterias(): ResponseEntity<List<Cafeteria>> {
