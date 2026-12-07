@@ -9,29 +9,32 @@ import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.*
 
 @RestController
-@PreAuthorize("hasRole('ADMIN')")
 class ItemController(
     private val itemService: ItemService
 ) {
 
-    // ================= ADMIN ITEMS (/api/admin/items) =================
+    // ================= ADMIN SHARED CATALOG (/api/admin/items) =================
 
     @GetMapping("/api/admin/items")
+    @PreAuthorize("hasRole('ADMIN')")
     fun getAllAdminItems(): ResponseEntity<List<ItemResponse>> {
         return ResponseEntity.ok(itemService.getAllActiveItems())
     }
 
     @GetMapping("/api/admin/items/{itemId}")
+    @PreAuthorize("hasRole('ADMIN')")
     fun getAdminItemById(@PathVariable itemId: Int): ResponseEntity<ItemResponse> {
         return ResponseEntity.ok(itemService.getActiveItemById(itemId))
     }
 
     @PostMapping("/api/admin/items")
+    @PreAuthorize("hasRole('ADMIN')")
     fun createItem(@Valid @RequestBody request: CreateItemRequest): ResponseEntity<ItemResponse> {
         return ResponseEntity.status(HttpStatus.CREATED).body(itemService.createItem(request))
     }
 
     @PutMapping("/api/admin/items/{itemId}")
+    @PreAuthorize("hasRole('ADMIN')")
     fun updateItem(
         @PathVariable itemId: Int,
         @Valid @RequestBody request: UpdateItemRequest
@@ -40,30 +43,24 @@ class ItemController(
     }
 
     @DeleteMapping("/api/admin/items/{itemId}")
+    @PreAuthorize("hasRole('ADMIN')")
     fun deleteItem(@PathVariable itemId: Int): ResponseEntity<Void> {
         itemService.deleteItem(itemId)
         return ResponseEntity.noContent().build()
     }
 
-    // ================= RESTRICTED ROUTES (ADMIN ONLY) =================
+    // ================= EMPLOYEE READ-ONLY CATALOG (/api/employee/catalog-items) =================
 
-    @GetMapping("/api/employees/items")
-    fun getEmployeeItemsRestricted(): ResponseEntity<List<ItemResponse>> {
+    // الموظف يقرأ الأصناف الفعالة فقط لاختيارها في مخزون كافيتريته، بدون إنشاء أو تعديل أو حذف
+    @GetMapping("/api/employee/catalog-items")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    fun getEmployeeCatalogItems(): ResponseEntity<List<ItemResponse>> {
         return ResponseEntity.ok(itemService.getAllActiveItems())
     }
 
-    @GetMapping("/api/employees/items/{itemId}")
-    fun getEmployeeItemByIdRestricted(@PathVariable itemId: Int): ResponseEntity<ItemResponse> {
-        return ResponseEntity.ok(itemService.getActiveItemById(itemId))
-    }
-
-    @GetMapping("/api/customers/items")
-    fun getCustomerItemsRestricted(): ResponseEntity<List<ItemResponse>> {
-        return ResponseEntity.ok(itemService.getAllActiveItems())
-    }
-
-    @GetMapping("/api/customers/items/{itemId}")
-    fun getCustomerItemByIdRestricted(@PathVariable itemId: Int): ResponseEntity<ItemResponse> {
+    @GetMapping("/api/employee/catalog-items/{itemId}")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    fun getEmployeeCatalogItemById(@PathVariable itemId: Int): ResponseEntity<ItemResponse> {
         return ResponseEntity.ok(itemService.getActiveItemById(itemId))
     }
 }

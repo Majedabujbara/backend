@@ -16,9 +16,8 @@ class StockController(
 ) {
 
     @GetMapping
-    fun getMyCafeteriaStock(): ResponseEntity<List<StockResponse>> {
-        val stockList = stockService.getMyCafeteriaStock()
-        return ResponseEntity.ok(stockList)
+    fun getMyInventory(): ResponseEntity<List<StockResponse>> {
+        return ResponseEntity.ok(stockService.getMyCafeteriaStock())
     }
 
     @PostMapping
@@ -39,5 +38,4 @@ class StockController(
         @Valid @RequestBody request: ReplenishStockRequest
     ): ResponseEntity<StockResponse> =
         ResponseEntity.ok(stockService.replenishMyStock(stockId, request))
-
 }

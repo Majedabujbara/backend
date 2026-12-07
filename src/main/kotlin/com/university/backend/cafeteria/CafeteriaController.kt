@@ -9,29 +9,36 @@ import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.*
 
 @RestController
-@RequestMapping("/api/cafeterias")
 class CafeteriaController(
     private val cafeteriaService: CafeteriaService
 ) {
 
-    @GetMapping
-    fun getAllCafeterias(): List<Cafeteria> {
+    // ================= ADMIN CAFETERIA MANAGEMENT (/api/admin/cafeterias) =================
+
+    // الأدمن يعرض جميع الكافيتريات الفعالة
+    @GetMapping("/api/admin/cafeterias")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun getAllAdminCafeterias(): List<Cafeteria> {
         return cafeteriaService.getAllCafeterias()
     }
 
-    @GetMapping("/{id}")
-    fun getCafeteriaById(@PathVariable id: Int): CafeteriaDetailResponse {
+    // الأدمن يعرض تفاصيل كافيتريا محددة مع موظفيها الفعالين
+    @GetMapping("/api/admin/cafeterias/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun getAdminCafeteriaById(@PathVariable id: Int): CafeteriaDetailResponse {
         return cafeteriaService.getCafeteriaById(id)
     }
 
-    @PostMapping
+    // الأدمن ينشئ كافيتريا جديدة
+    @PostMapping("/api/admin/cafeterias")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     fun createCafeteria(@Valid @RequestBody request: CreateCafeteriaRequest): Cafeteria {
         return cafeteriaService.createCafeteria(request)
     }
 
-    @PutMapping("/{id}")
+    // الأدمن يعدّل بيانات كافيتريا قائمة
+    @PutMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     fun updateCafeteria(
         @PathVariable id: Int,
@@ -40,10 +47,36 @@ class CafeteriaController(
         return cafeteriaService.updateCafeteria(id, request)
     }
 
-    @DeleteMapping("/{id}")
+    // الأدمن يحذف كافيتريا حذفاً ناعماً مع تعطيل موظفيها
+    @DeleteMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteCafeteria(@PathVariable id: Int) {
         cafeteriaService.deleteCafeteria(id)
+    }
+
+    // ================= EMPLOYEE ASSIGNED CAFETERIA (/api/employee/cafeteria) =================
+
+    // الموظف يعرض كافيتريته المسندة والفعالة فقط
+    @GetMapping("/api/employee/cafeteria")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    fun getMyAssignedCafeteria(): CafeteriaDetailResponse {
+        return cafeteriaService.getMyCafeteria()
+    }
+
+    // ================= CUSTOMER CAFETERIAS & MENU (/api/customer/cafeterias) =================
+
+    // العميل يعرض الكافيتريات الفعالة فقط
+    @GetMapping("/api/customer/cafeterias")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    fun getCustomerCafeterias(): List<Cafeteria> {
+        return cafeteriaService.getActiveCafeteriasForCustomer()
+    }
+
+    // العميل يعرض منيو الكافيتريا المختارة (سيُستكمل إرجاع الأصناف المتوفرة quantity > 0 دون الكمية الدقيقة)
+    @GetMapping("/api/customer/cafeterias/{cafeteriaId}/menu")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    fun getCustomerCafeteriaMenu(@PathVariable cafeteriaId: Int): Any {
+        return cafeteriaService.getCustomerMenu(cafeteriaId)
     }
 }

@@ -8,10 +8,8 @@ import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.exceptions.InvalidEmployeeRoleException
 import com.university.backend.exceptions.UserNotFoundException
 import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
-import com.university.backend.person.Admin.dtos.CreateCustomerRequest
 import com.university.backend.person.Admin.dtos.CreateEmployeeRequest
 import com.university.backend.person.Admin.dtos.EmployeeResponse
-import com.university.backend.person.Admin.dtos.UpdateCustomerRequest
 import com.university.backend.person.Admin.dtos.UpdateEmployeeRequest
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
@@ -34,18 +32,21 @@ class AdminService(
     private val sessionRepository: SessionRepository
 ) {
 
+    // عرض جميع الموظفين الفعالين
     @Transactional(readOnly = true)
     fun getAllEmployees(): List<EmployeeResponse> {
         return personRepository.findAllActiveByRoleName("EMPLOYEE")
             .map { it.toEmployeeResponse() }
     }
 
+    // عرض تفاصيل موظف فعال بالمعرف
     @Transactional(readOnly = true)
     fun getEmployeeById(employeeId: Long): EmployeeResponse {
         val person = requireActiveEmployee(employeeId)
         return person.toEmployeeResponse()
     }
 
+    // إنشاء موظف جديد وربطه بكافيتريا فعالة مع التحقق من البريد (@emp.com) وعدم التكرار
     @Transactional
     fun createEmployee(request: CreateEmployeeRequest): EmployeeResponse {
         val normalizedEmail = request.email.trim().lowercase()
@@ -81,6 +82,7 @@ class AdminService(
         return personRepository.save(employee).toEmployeeResponse()
     }
 
+    // تعديل بيانات موظف فعال والتحقق من عدم تكرار البريد الإلكتروني
     @Transactional
     fun updateEmployee(employeeId: Long, request: UpdateEmployeeRequest): EmployeeResponse {
         val employee = requireActiveEmployee(employeeId)
@@ -100,6 +102,7 @@ class AdminService(
         return personRepository.save(employee).toEmployeeResponse()
     }
 
+    // إسناد أو نقل موظف إلى كافيتريا فعالة أخرى
     @Transactional
     fun assignCafeteria(employeeId: Long, request: AssignCafeteriaRequest): EmployeeResponse {
         val employee = requireActiveEmployee(employeeId)
@@ -121,69 +124,28 @@ class AdminService(
         return personRepository.save(employee).toEmployeeResponse()
     }
 
+    // حذف موظف حذفاً ناعماً وإبطال جلساته
     @Transactional
     fun softDeleteEmployee(employeeId: Long) {
         val employee = requireActiveEmployee(employeeId)
         softDeleteAccountInternal(employee)
     }
 
+    // عرض جميع العملاء الفعالين للأدمن (قراءة فقط)
     @Transactional(readOnly = true)
     fun getAllCustomers(): List<UserResponse> {
         return personRepository.findAllActiveByRoleName("CUSTOMER")
             .map { it.toUserResponse() }
     }
 
+    // عرض عميل فعال محدد للأدمن (قراءة فقط)
     @Transactional(readOnly = true)
     fun getCustomerById(customerId: Long): UserResponse {
         val customer = requireActiveCustomer(customerId)
         return customer.toUserResponse()
     }
 
-    @Transactional
-    fun createCustomer(request: CreateCustomerRequest): UserResponse {
-        val normalizedEmail = request.email.trim().lowercase()
-        validateCustomerEmail(normalizedEmail)
-
-        if (personRepository.existsByEmailIgnoreCaseAndDeletedAtIsNull(normalizedEmail)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by an active account")
-        }
-
-        val customerRole = roleRepository.findByRoleName("CUSTOMER")
-            ?: throw IllegalStateException("Role CUSTOMER not found")
-
-        val encodedPassword = passwordEncoder.encode(request.password)
-            ?: throw IllegalStateException("Failed to encode password")
-
-        val customer = Person().apply {
-            fullName = request.fullName.trim()
-            email = normalizedEmail
-            phone = request.phone.trim()
-            hashPassword = encodedPassword
-            role = customerRole
-            cafeteria = null
-            deletedAt = null
-        }
-
-        return personRepository.save(customer).toUserResponse()
-    }
-
-    @Transactional
-    fun updateCustomer(customerId: Long, request: UpdateCustomerRequest): UserResponse {
-        val customer = requireActiveCustomer(customerId)
-        val normalizedEmail = request.email.trim().lowercase()
-        validateCustomerEmail(normalizedEmail)
-
-        if (personRepository.existsByEmailIgnoreCaseAndIdNotAndDeletedAtIsNull(normalizedEmail, customerId)) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Email already in use by another active account")
-        }
-
-        customer.fullName = request.fullName.trim()
-        customer.email = normalizedEmail
-        customer.phone = request.phone.trim()
-
-        return personRepository.save(customer).toUserResponse()
-    }
-
+    // حذف عميل حذفاً ناعماً وإبطال جلساته (الأدمن يحذف العملاء ناعماً فقط دون إنشاء أو تعديل)
     @Transactional
     fun softDeleteCustomer(customerId: Long) {
         val customer = personRepository.findByIdAndDeletedAtIsNull(customerId)
@@ -200,11 +162,13 @@ class AdminService(
         softDeleteAccountInternal(customer)
     }
 
+    // عرض جميع الكافيتريات الفعالة للأدمن
     @Transactional(readOnly = true)
     fun getAllCafeterias(): List<Cafeteria> {
         return cafeteriaRepository.findAllByDeletedAtIsNull()
     }
 
+    // عرض تفاصيل كافيتريا وموظفيها الفعالين للأدمن
     @Transactional(readOnly = true)
     fun getCafeteriaById(cafeteriaId: Int): CafeteriaDetailResponse {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
@@ -231,6 +195,7 @@ class AdminService(
         )
     }
 
+    // حذف كافيتريا حذفاً ناعماً مع الموظفين المرتبطين بها
     @Transactional
     fun softDeleteCafeteriaWithEmployees(cafeteriaId: Int) {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
@@ -248,15 +213,6 @@ class AdminService(
 
         cafeteria.deletedAt = now
         cafeteriaRepository.save(cafeteria)
-    }
-
-    private fun validateCustomerEmail(email: String) {
-        if (email.endsWith("@emp.com") || email.endsWith("@admin.com")) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Customer email cannot end with @emp.com or @admin.com"
-            )
-        }
     }
 
     private fun requireActiveEmployee(employeeId: Long): Person {

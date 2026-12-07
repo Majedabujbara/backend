@@ -1,12 +1,8 @@
 package com.university.backend.person.Admin
 
-import com.university.backend.cafeteria.Cafeteria
-import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
 import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
-import com.university.backend.person.Admin.dtos.CreateCustomerRequest
 import com.university.backend.person.Admin.dtos.CreateEmployeeRequest
 import com.university.backend.person.Admin.dtos.EmployeeResponse
-import com.university.backend.person.Admin.dtos.UpdateCustomerRequest
 import com.university.backend.person.Admin.dtos.UpdateEmployeeRequest
 import com.university.backend.person.dtos.UserResponse
 import jakarta.validation.Valid
@@ -22,21 +18,27 @@ class AdminController(
     private val adminService: AdminService
 ) {
 
+    // ================= EMPLOYEES =================
+
+    // عرض جميع الموظفين الفعالين
     @GetMapping("/employees")
     fun getAllEmployees(): ResponseEntity<List<EmployeeResponse>> {
         return ResponseEntity.ok(adminService.getAllEmployees())
     }
 
+    // عرض موظف فعال محدد بالمعرف
     @GetMapping("/employees/{employeeId}")
     fun getEmployeeById(@PathVariable employeeId: Long): ResponseEntity<EmployeeResponse> {
         return ResponseEntity.ok(adminService.getEmployeeById(employeeId))
     }
 
+    // إنشاء موظف جديد وربطه بكافيتريا
     @PostMapping("/employees")
     fun createEmployee(@Valid @RequestBody request: CreateEmployeeRequest): ResponseEntity<EmployeeResponse> {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createEmployee(request))
     }
 
+    // تعديل بيانات موظف فعال
     @PutMapping("/employees/{employeeId}")
     fun updateEmployee(
         @PathVariable employeeId: Long,
@@ -45,6 +47,7 @@ class AdminController(
         return ResponseEntity.ok(adminService.updateEmployee(employeeId, request))
     }
 
+    // إسناد أو نقل موظف إلى كافيتريا فعالة
     @PutMapping("/employees/{employeeId}/cafeteria")
     fun assignCafeteria(
         @PathVariable employeeId: Long,
@@ -53,54 +56,31 @@ class AdminController(
         return ResponseEntity.ok(adminService.assignCafeteria(employeeId, request))
     }
 
+    // حذف موظف حذفاً ناعماً
     @DeleteMapping("/employees/{employeeId}")
     fun deleteEmployee(@PathVariable employeeId: Long): ResponseEntity<Void> {
         adminService.softDeleteEmployee(employeeId)
         return ResponseEntity.noContent().build()
     }
 
+    // ================= CUSTOMERS (VIEW & SOFT DELETE ONLY) =================
+
+    // الأدمن يعرض العملاء ويحذفهم ناعماً فقط؛ ولا ينشئ أو يعدّل حسابات العملاء
     @GetMapping("/customers")
     fun getAllCustomers(): ResponseEntity<List<UserResponse>> {
         return ResponseEntity.ok(adminService.getAllCustomers())
     }
 
+    // عرض عميل فعال محدد
     @GetMapping("/customers/{customerId}")
     fun getCustomerById(@PathVariable customerId: Long): ResponseEntity<UserResponse> {
         return ResponseEntity.ok(adminService.getCustomerById(customerId))
     }
 
-    @PostMapping("/customers")
-    fun createCustomer(@Valid @RequestBody request: CreateCustomerRequest): ResponseEntity<UserResponse> {
-        return ResponseEntity.status(HttpStatus.CREATED).body(adminService.createCustomer(request))
-    }
-
-    @PutMapping("/customers/{customerId}")
-    fun updateCustomer(
-        @PathVariable customerId: Long,
-        @Valid @RequestBody request: UpdateCustomerRequest
-    ): ResponseEntity<UserResponse> {
-        return ResponseEntity.ok(adminService.updateCustomer(customerId, request))
-    }
-
+    // حذف عميل حذفاً ناعماً
     @DeleteMapping("/customers/{customerId}")
     fun deleteCustomer(@PathVariable customerId: Long): ResponseEntity<Void> {
         adminService.softDeleteCustomer(customerId)
-        return ResponseEntity.noContent().build()
-    }
-
-    @GetMapping("/cafeterias")
-    fun getAllCafeterias(): ResponseEntity<List<Cafeteria>> {
-        return ResponseEntity.ok(adminService.getAllCafeterias())
-    }
-
-    @GetMapping("/cafeterias/{cafeteriaId}")
-    fun getCafeteriaById(@PathVariable cafeteriaId: Int): ResponseEntity<CafeteriaDetailResponse> {
-        return ResponseEntity.ok(adminService.getCafeteriaById(cafeteriaId))
-    }
-
-    @DeleteMapping("/cafeterias/{cafeteriaId}")
-    fun deleteCafeteria(@PathVariable cafeteriaId: Int): ResponseEntity<Void> {
-        adminService.softDeleteCafeteriaWithEmployees(cafeteriaId)
         return ResponseEntity.noContent().build()
     }
 }

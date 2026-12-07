@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 
 interface StockRepository : JpaRepository<Stock, Int> {
 
@@ -20,6 +21,5 @@ interface StockRepository : JpaRepository<Stock, Int> {
     // so no added quantity is lost and previous/new quantities stay accurate for the history.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Stock s JOIN FETCH s.item WHERE s.stockId = :stockId")
-    fun findByIdForUpdate(stockId: Int): Stock?
-
+    fun findByIdForUpdate(@Param("stockId") stockId: Int): Stock?
 }
