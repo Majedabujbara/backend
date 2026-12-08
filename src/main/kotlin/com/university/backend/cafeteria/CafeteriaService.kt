@@ -114,20 +114,25 @@ class CafeteriaService(
 
     @Transactional
     fun deleteCafeteria(id: Int) {
-        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
-            CafeteriaNotFoundException("Cafeteria with ID $id not found")
-        }
+        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id)
+            .orElseThrow {
+                CafeteriaNotFoundException("Cafeteria with ID $id not found")
+            }
 
         val now = LocalDateTime.now()
         val assignedEmployees = personRepository.findAllActiveByCafeteriaId(id)
 
         for (person in assignedEmployees) {
             val roleName = person.role?.roleName.orEmpty()
-            if (!roleName.equals("ADMIN", ignoreCase = true)) {
+
+            if (roleName.equals("EMPLOYEE", ignoreCase = true)) {
                 person.deletedAt = now
                 personRepository.save(person)
+
                 person.id?.let { personId ->
-                    sessionRepository.deleteAll(sessionRepository.findAllByPerson_Id(personId))
+                    sessionRepository.deleteAll(
+                        sessionRepository.findAllByPerson_Id(personId)
+                    )
                 }
             }
         }

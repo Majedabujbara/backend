@@ -110,17 +110,28 @@ class StockService(
         val cafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
+
         val added = request.quantity
-            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantity is required")
+            ?: throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Quantity is required"
+            )
+
         if (added < MIN_STOCK_QUANTITY) {
+
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "Added quantity must be at least $MIN_STOCK_QUANTITY"
             )
         }
 
-        val stock: Stock = stockRepository.findByIdForUpdate(stockId)
-            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Stock record not found")
+
+        val stock = stockRepository.findByIdForUpdate(stockId)
+            ?: throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Stock not found"
+            )
+
 
         if (stock.cafeteria?.cafeteriaId != cafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot modify another cafeteria's stock")
