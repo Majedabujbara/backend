@@ -1,5 +1,6 @@
 package com.university.backend.exceptions
 
+import com.university.backend.item.exceptions.ItemNotFoundException
 import io.jsonwebtoken.JwtException
 import jakarta.validation.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
@@ -131,7 +132,13 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-    @ExceptionHandler(value = [EmployeeNotFoundException::class, CafeteriaNotFoundException::class])
+    @ExceptionHandler(
+        value = [
+            EmployeeNotFoundException::class,
+            CafeteriaNotFoundException::class,
+            ItemNotFoundException::class,
+        ]
+    )
     fun handleNotFound(
         exception: RuntimeException
     ): ResponseEntity<ApiErrorResponse> {

@@ -24,6 +24,4 @@ interface CafeteriaRepository : JpaRepository<Cafeteria, Int> {
         phone: String,
         cafeteriaId: Int
     ): Boolean
-
-    fun findByNameAndDeletedAtIsNull(name: String): Cafeteria?
 }

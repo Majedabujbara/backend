@@ -1,5 +1,6 @@
-package com.university.backend.item
+package com.university.backend.item.dto
 
+import com.university.backend.item.Item
 import java.math.BigDecimal
 
 data class ItemResponse(
