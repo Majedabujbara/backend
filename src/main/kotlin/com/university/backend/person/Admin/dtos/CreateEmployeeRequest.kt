@@ -15,8 +15,8 @@ data class CreateEmployeeRequest(
     @field:Size(max = 35, message = "Email must not exceed 35 characters")
     @field:Email(message = "Invalid email format")
     @field:Pattern(
-        regexp = "^[a-z0-9._%+-]+@emp\\.com$",
-        message = "Employee email must be lowercase and end with @emp.com"
+        regexp = "^(?=[a-z0-9._%+-]*[a-z])[a-z0-9._%+-]+@emp\\.com$",
+        message = "Employee email must be lowercase, contain at least one letter before @, and end with @emp.com"
     )
     val email: String,
 
