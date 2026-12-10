@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/employees")
 @PreAuthorize("hasRole('ADMIN')")
 @Validated
-class EmployeeAssignmentController(
+class gitEmployeeAssignmentController(
     private val employeeAssignmentService: EmployeeAssignmentService
 ) {
 

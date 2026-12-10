@@ -1,10 +1,7 @@
 package com.university.backend.exceptions
 
-<<<<<<< HEAD
-=======
 import com.university.backend.item.exceptions.ItemNotFoundException
 import io.jsonwebtoken.JwtException
->>>>>>> main
 import jakarta.validation.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
@@ -14,10 +11,7 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-<<<<<<< HEAD
-=======
 import org.springframework.web.server.ResponseStatusException
->>>>>>> main
 
 data class ApiErrorResponse(
     val message: String,
@@ -39,10 +33,7 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-<<<<<<< HEAD
     // Handle invalid request fields (@Valid on @RequestBody)
-=======
->>>>>>> main
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleValidationException(
         exception: MethodArgumentNotValidException
@@ -83,12 +74,9 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-<<<<<<< HEAD
     // Handle invalid login credentials
-=======
->>>>>>> main
     @ExceptionHandler(value = [InvalidCredentialsException::class])
-    open fun handleInvalidCredentials(
+    fun handleInvalidCredentials(
         exception: InvalidCredentialsException
     ): ResponseEntity<ApiErrorResponse> {
         val response = ApiErrorResponse(
@@ -99,10 +87,7 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-<<<<<<< HEAD
-    // Handle resources that do not exist (404)
-    @ExceptionHandler(value = [EmployeeNotFoundException::class, CafeteriaNotFoundException::class])
-=======
+    // Handle user not found (404)
     @ExceptionHandler(UserNotFoundException::class)
     fun handleUserNotFound(
         exception: UserNotFoundException
@@ -151,6 +136,7 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
+    // Handle resources that do not exist (404)
     @ExceptionHandler(
         value = [
             EmployeeNotFoundException::class,
@@ -158,7 +144,6 @@ class GlobalExceptionHandler {
             ItemNotFoundException::class,
         ]
     )
->>>>>>> main
     fun handleNotFound(
         exception: RuntimeException
     ): ResponseEntity<ApiErrorResponse> {
@@ -170,9 +155,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-<<<<<<< HEAD
-    // Handle assigning a non-employee user to a cafeteria (400)
-=======
     @ExceptionHandler(ResponseStatusException::class)
     fun handleResponseStatusException(
         exception: ResponseStatusException
@@ -185,7 +167,7 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
->>>>>>> main
+    // Handle assigning a non-employee user to a cafeteria (400)
     @ExceptionHandler(InvalidEmployeeRoleException::class)
     fun handleInvalidEmployeeRole(
         exception: InvalidEmployeeRoleException
@@ -198,9 +180,6 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
-<<<<<<< HEAD
-    // Handle @Positive / @Min on path variables and request params (400)
-=======
     @ExceptionHandler(InvalidEmployeeAssignmentException::class)
     fun handleInvalidEmployeeAssignment(
         exception: InvalidEmployeeAssignmentException
@@ -213,7 +192,7 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
->>>>>>> main
+    // Handle @Positive / @Min on path variables and request params (400)
     @ExceptionHandler(ConstraintViolationException::class)
     fun handleConstraintViolation(
         exception: ConstraintViolationException
@@ -227,24 +206,6 @@ class GlobalExceptionHandler {
         )
         return ResponseEntity
             .badRequest()
-            .body(response)
-    }
-
-<<<<<<< HEAD
-    // Handle user not found (404)
-    @ExceptionHandler(UserNotFoundException::class)
-    fun handleUserNotFound(
-        exception: UserNotFoundException
-// Handle forbidden access (403)
-        @ExceptionHandler(AccessDeniedException::class)
-    open fun handleAccessDenied(
-        exception: AccessDeniedException
-    ): ResponseEntity<ApiErrorResponse> {
-        val response = ApiErrorResponse(
-            message = exception.message ?: "Access denied"
-        )
-        return ResponseEntity
-            .status(HttpStatus.FORBIDDEN)
             .body(response)
     }
 
