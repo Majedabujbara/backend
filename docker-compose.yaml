@@ -1,4 +1,7 @@
+<<<<<<< HEAD
  version: '3.8'
+=======
+>>>>>>> main
 services:
   postgres-db:
     image: postgres:15-alpine

@@ -17,6 +17,9 @@ class Cafeteria(
     @Column(name = "phone", nullable = false, length = 20)
     var phone: String = "",
 
+    @Column(name = "deleted_at")
+    var deletedAt: LocalDateTime? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: LocalDateTime = LocalDateTime.now()
 )

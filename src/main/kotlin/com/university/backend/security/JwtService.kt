@@ -10,6 +10,7 @@ import java.util.UUID
 import java.security.MessageDigest
 import java.util.HexFormat
 import javax.crypto.SecretKey
+import io.jsonwebtoken.Claims
 
 @Service
 class JwtService(
@@ -22,7 +23,11 @@ class JwtService(
     }
 
     // 1. Generate Access Token
-    fun generateAccessToken(email: String, sessionId: Long): String {
+    fun generateAccessToken(
+        email: String,
+        sessionId: Long,
+        role:String
+    ): String {
         val now = Date()
         val expirationDate = Date(
             now.time + jwtProperties.accessTokenExpiration
@@ -33,6 +38,7 @@ class JwtService(
             .subject(email)
             .claim("type", "access")
             .claim("sessionId", sessionId)
+            .claim("role", role)
             .issuedAt(now)
             .expiration(expirationDate)
             .signWith(signingKey)
@@ -66,6 +72,19 @@ class JwtService(
             .subject
     }
 
+    fun parseToken(token: String): Claims {
+        return Jwts.parser()
+            .verifyWith(signingKey)
+            .build()
+            .parseSignedClaims(token)
+            .payload
+    }
+
+    // Extract the token's unique id (jti)
+    fun extractTokenId(token: String): String {
+        return parseToken(token).id
+    }
+
     // 4. Extract Session ID
     fun extractSessionId(token: String): Long {
         return Jwts.parser()
@@ -77,37 +96,38 @@ class JwtService(
             .toLong()
     }
 
+    // Extract Role
+    fun extractRole(token: String): String {
+        return parseToken(token).get("role", String::class.java)
+    }
+
     // 5. Validate Access Token
     fun isAccessTokenValid(token: String): Boolean {
-        return try {
+
             val claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .payload
 
-            claims.get("type", String::class.java) == "access" &&
-                    claims.get("sessionId", Number::class.java) != null
+            return claims.get("type", String::class.java) == "access" &&
+                    claims.get("sessionId", Number::class.java) != null &&
+                    claims.get("role", String::class.java) != null
 
-        } catch (e: Exception) {
-            false
-        }
+
     }
 
     // 6. Validate Refresh Token
     fun isRefreshTokenValid(token: String): Boolean {
-        return try {
+
             val claims = Jwts.parser()
                 .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .payload
 
-            claims.get("type", String::class.java) == "refresh"
+        return  claims.get("type", String::class.java) == "refresh"
 
-        } catch (e: Exception) {
-            false
-        }
     }
 
     // 7. Hash Refresh Token

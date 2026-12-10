@@ -2,8 +2,7 @@ package com.university.backend.refresh.services
 
 import com.university.backend.config.JwtProperties
 import com.university.backend.exceptions.InvalidCredentialsException
-import com.university.backend.refresh.dtos.RefreshRequest
-import com.university.backend.refresh.dtos.RefreshResponse
+import com.university.backend.login.services.TokenResult
 import com.university.backend.security.JwtService
 import com.university.backend.session.SessionRepository
 import org.springframework.stereotype.Service
@@ -18,17 +17,17 @@ class RefreshService(
 ) {
 
     @Transactional
-    fun refresh(request: RefreshRequest): RefreshResponse {
-        val refreshToken = request.refreshToken
+    fun refresh(refreshToken: String): TokenResult {
 
-        if (!jwtService.isRefreshTokenValid(refreshToken)) {
+        val claims = jwtService.parseToken(refreshToken)
+
+        if (claims.get("type", String::class.java) != "refresh") {
             throw InvalidCredentialsException("Invalid or expired refresh token")
         }
 
-        val email = jwtService.extractUsername(refreshToken)
-        val tokenHash = jwtService.hashToken(refreshToken)
+        val email = claims.subject
 
-        val session = sessionRepository.findByToken(tokenHash)
+        val session = sessionRepository.findByToken(jwtService.hashToken(refreshToken))
             .orElseThrow {
                 InvalidCredentialsException("Invalid or expired refresh token")
             }
@@ -41,20 +40,26 @@ class RefreshService(
             throw InvalidCredentialsException("Invalid or expired refresh token")
         }
 
+        val roleName = session.person.role?.roleName
+            ?: throw InvalidCredentialsException("Invalid or expired refresh token")
+
         val newRefreshToken = jwtService.generateRefreshToken(email)
 
         session.token = jwtService.hashToken(newRefreshToken)
         session.expiresAt = Instant.now()
             .plusMillis(jwtProperties.refreshTokenExpiration)
 
-        sessionRepository.save(session)
-
         val newAccessToken = jwtService.generateAccessToken(
             email,
-            session.sessionId!!
+            session.sessionId!!,
+            roleName
         )
 
-        return RefreshResponse(
+        // The old access token stops working once this is saved.
+        session.accessTokenId = jwtService.extractTokenId(newAccessToken)
+        sessionRepository.save(session)
+
+        return TokenResult(
             accessToken = newAccessToken,
             refreshToken = newRefreshToken
         )
