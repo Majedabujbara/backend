@@ -235,11 +235,10 @@ class GlobalExceptionHandler {
     @ExceptionHandler(UserNotFoundException::class)
     fun handleUserNotFound(
         exception: UserNotFoundException
-=======
-    @ExceptionHandler(AccessDeniedException::class)
-    fun handleAccessDenied(
+// Handle forbidden access (403)
+        @ExceptionHandler(AccessDeniedException::class)
+    open fun handleAccessDenied(
         exception: AccessDeniedException
->>>>>>> main
     ): ResponseEntity<ApiErrorResponse> {
         val response = ApiErrorResponse(
             message = exception.message ?: "Access denied"
