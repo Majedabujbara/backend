@@ -1,6 +1,5 @@
 package com.university.backend.payment.dto
 
-import com.university.backend.payment.PaymentMethod
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.NotNull
 import java.math.BigDecimal

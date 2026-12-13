@@ -1,6 +1,5 @@
 package com.university.backend.payment.dto
 
-import com.university.backend.payment.PaymentMethod
 import java.math.BigDecimal
 import java.time.LocalDateTime
 
