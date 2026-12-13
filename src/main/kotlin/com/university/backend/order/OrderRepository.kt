@@ -1,6 +1,8 @@
 package com.university.backend.order
 
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 
@@ -26,4 +28,9 @@ interface OrderRepository : JpaRepository<Order, Long> {
         WHERE o.id = :orderId
     """)
     fun findDetailsById(@Param("orderId") orderId: Long): Order?
+
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :orderId")
+    fun findByIdForUpdate(@Param("orderId") orderId: Long): Order?
 }
