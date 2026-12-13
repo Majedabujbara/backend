@@ -1,4 +1,4 @@
-package com.university.backend.receipt
+package com.university.backend.payment
 
 import org.springframework.data.jpa.repository.JpaRepository
 

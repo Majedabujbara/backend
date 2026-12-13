@@ -1,4 +1,4 @@
-package com.university.backend.receipt.dto
+package com.university.backend.payment.dto
 
 import java.math.BigDecimal
 import java.time.LocalDateTime
