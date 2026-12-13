@@ -18,4 +18,17 @@ interface StockRepository : JpaRepository<Stock, Int> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Stock s JOIN FETCH s.item WHERE s.stockId = :stockId")
     fun findByIdForUpdate(@Param("stockId") stockId: Int): Stock?
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+        """
+    SELECT s FROM Stock s
+    JOIN FETCH s.item
+    WHERE s.cafeteria.cafeteriaId = :cafeteriaId
+    AND s.item.itemId = :itemId
+    """
+    )
+    fun findByCafeteriaAndItemForUpdate(
+        @Param("cafeteriaId") cafeteriaId: Int,
+        @Param("itemId") itemId: Int
+    ): Stock?
 }
