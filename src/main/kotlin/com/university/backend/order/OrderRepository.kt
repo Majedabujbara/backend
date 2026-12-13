@@ -1,0 +1,29 @@
+package com.university.backend.order
+
+import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
+
+interface OrderRepository : JpaRepository<Order, Long> {
+
+    @Query("""
+        SELECT DISTINCT o FROM Order o
+        JOIN FETCH o.cafeteria c
+        LEFT JOIN FETCH o.items i
+        WHERE c.id = :cafeteriaId
+          AND (:status IS NULL OR o.status = :status)
+        ORDER BY o.createdAt DESC
+    """)
+    fun findEmployeeOrders(
+        @Param("cafeteriaId") cafeteriaId: Long,
+        @Param("status") status: OrderStatus?
+    ): List<Order>
+
+    @Query("""
+        SELECT o FROM Order o
+        JOIN FETCH o.cafeteria c
+        LEFT JOIN FETCH o.items i
+        WHERE o.id = :orderId
+    """)
+    fun findDetailsById(@Param("orderId") orderId: Long): Order?
+}
