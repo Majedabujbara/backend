@@ -7,6 +7,8 @@ package com.university.backend.order
     import org.springframework.transaction.annotation.Propagation
     import org.springframework.transaction.annotation.Transactional
     import org.springframework.web.server.ResponseStatusException
+    import com.university.backend.exceptions.InsufficientStockException
+
 
     @Service
     class OrderStockService(
@@ -55,11 +57,9 @@ package com.university.backend.order
                 }
 
                 if (stock.quantity < quantity) {
-                    throw ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Requested quantity is not available"
-                    )
+                    throw InsufficientStockException()
                 }
+
 
                 lockedStocks[itemId] = stock
             }

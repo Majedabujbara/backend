@@ -12,12 +12,17 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.dao.PessimisticLockingFailureException
+import org.springframework.dao.OptimisticLockingFailureException
+import jakarta.persistence.PessimisticLockException
+import jakarta.persistence.OptimisticLockException
+import jakarta.persistence.LockTimeoutException
 
 data class ApiErrorResponse(
     val message: String,
-    val errors: Map<String, String>? = null
+    val errors: Map<String, String>? = null,
+    val code: String = "REQUEST_FAILED"
 )
-
 @RestControllerAdvice
 class GlobalExceptionHandler {
 
@@ -212,5 +217,56 @@ class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.FORBIDDEN)
             .body(response)
+    }
+    @ExceptionHandler(ConflictException::class)
+    fun handleConflictException(
+        exception: ConflictException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        val response = ApiErrorResponse(
+            code = exception.code,
+            message = exception.message ?: "Conflict occurred"
+        )
+
+        return ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(response)
+    }
+    @ExceptionHandler(
+        value = [
+            PessimisticLockingFailureException::class,
+            OptimisticLockingFailureException::class,
+            PessimisticLockException::class,
+            OptimisticLockException::class,
+            LockTimeoutException::class
+        ]
+    )
+    fun handleConcurrencyConflict(
+        exception: RuntimeException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        val response = ApiErrorResponse(
+            code = "STOCK_CONFLICT",
+            message = "Concurrent operation conflict. Please try again"
+        )
+
+        return ResponseEntity
+            .status(HttpStatus.CONFLICT)
+            .body(response)
+    }
+    @ExceptionHandler(InsufficientStockException::class)
+    fun handleInsufficientStock(
+        exception: InsufficientStockException
+    ): ResponseEntity<ApiErrorResponse> {
+
+        return ResponseEntity
+            .badRequest()
+            .body(
+                ApiErrorResponse(
+                    code = "INSUFFICIENT_STOCK",
+                    message = exception.reason
+                        ?: "Requested quantity is not available"
+                )
+            )
     }
 }
