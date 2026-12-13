@@ -1,5 +1,8 @@
 package com.university.backend.order
 
+
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -35,5 +38,12 @@ class EmployeeOrderController(
             employeeCafeteriaId = cafeteriaId.toInt()
         )
         return ResponseEntity.ok(details)
+    }
+
+    @PatchMapping("/{orderId}/cancel")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    fun cancelOrder(@PathVariable orderId: Long): ResponseEntity<EmployeeOrderResponse> {
+        val cancelledOrder = employeeOrderService.cancelOrder(orderId)
+        return ResponseEntity.ok(cancelledOrder)
     }
 }
