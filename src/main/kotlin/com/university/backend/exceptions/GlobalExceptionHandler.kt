@@ -1,5 +1,8 @@
 package com.university.backend.exceptions
 
+import com.university.backend.exception.OrderAccessDeniedException
+import com.university.backend.exception.OrderNotCompletedException
+import com.university.backend.exception.OrderNotFoundException
 import io.jsonwebtoken.JwtException
 import jakarta.validation.ConstraintViolationException
 import org.springframework.dao.DataIntegrityViolationException
@@ -113,7 +116,13 @@ class GlobalExceptionHandler {
     }
 
     // Handle resources that do not exist (404)
-    @ExceptionHandler(value = [EmployeeNotFoundException::class, CafeteriaNotFoundException::class])
+    @ExceptionHandler(
+        value = [
+            EmployeeNotFoundException::class,
+            CafeteriaNotFoundException::class,
+            OrderNotFoundException::class
+        ]
+    )
     fun handleNotFound(
         exception: RuntimeException
     ): ResponseEntity<ApiErrorResponse> {
@@ -164,6 +173,19 @@ class GlobalExceptionHandler {
             .body(response)
     }
 
+    // Handle requesting a receipt for a non-completed order (400)
+    @ExceptionHandler(OrderNotCompletedException::class)
+    fun handleOrderNotCompleted(
+        exception: OrderNotCompletedException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Receipt can only be generated for completed orders"
+        )
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(response)
+    }
+
     // Handle @Positive / @Min on path variables and request params (400)
     @ExceptionHandler(ConstraintViolationException::class)
     fun handleConstraintViolation(
@@ -182,9 +204,14 @@ class GlobalExceptionHandler {
     }
 
     // Handle forbidden access (403)
-    @ExceptionHandler(AccessDeniedException::class)
+    @ExceptionHandler(
+        value = [
+            AccessDeniedException::class,
+            OrderAccessDeniedException::class
+        ]
+    )
     fun handleAccessDenied(
-        exception: AccessDeniedException
+        exception: RuntimeException
     ): ResponseEntity<ApiErrorResponse> {
         val response = ApiErrorResponse(
             message = exception.message ?: "Access denied"
