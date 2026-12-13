@@ -213,4 +213,17 @@ class GlobalExceptionHandler {
             .status(HttpStatus.FORBIDDEN)
             .body(response)
     }
+    @ExceptionHandler(PaymentValidationException::class)
+    fun handlePaymentValidation(
+        exception: PaymentValidationException
+    ): ResponseEntity<SprintErrorResponse> {
+        return ResponseEntity
+            .status(exception.status)
+            .body(
+                SprintErrorResponse(
+                    code = exception.code,
+                    message = exception.message
+                )
+            )
+    }
 }
