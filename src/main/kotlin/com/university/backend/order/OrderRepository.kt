@@ -12,6 +12,8 @@ interface OrderRepository : JpaRepository<Order, Long> {
         SELECT DISTINCT o FROM Order o
         JOIN FETCH o.cafeteria c
         LEFT JOIN FETCH o.items i
+        LEFT JOIN FETCH i.stock s
+        LEFT JOIN FETCH s.item
         WHERE c.id = :cafeteriaId
           AND (:status IS NULL OR o.status = :status)
         ORDER BY o.createdAt DESC
@@ -25,6 +27,8 @@ interface OrderRepository : JpaRepository<Order, Long> {
         SELECT o FROM Order o
         JOIN FETCH o.cafeteria c
         LEFT JOIN FETCH o.items i
+        LEFT JOIN FETCH i.stock s
+        LEFT JOIN FETCH s.item
         WHERE o.id = :orderId
     """)
     fun findDetailsById(@Param("orderId") orderId: Long): Order?

@@ -1,8 +1,13 @@
 package com.university.backend.stock
 
 import com.university.backend.order.Order
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
+
+// Same limit as the stock table's chk_stock_quantity_range and StockService
+private const val MAX_STOCK_QUANTITY = 10000
 
 @Service
 class StockRestorationService(
@@ -38,7 +43,7 @@ class StockRestorationService(
                 )
             }
 
-            stock.quantity = try {
+            val restoredQuantity = try {
                 Math.addExact(stock.quantity, orderItem.quantity)
             } catch (ex: ArithmeticException) {
                 throw IllegalStateException(
@@ -46,6 +51,18 @@ class StockRestorationService(
                     ex
                 )
             }
+
+            // Refuse the cancel with a clear 409 instead of letting the database's
+            // chk_stock_quantity_range reject it with a generic error. The exception
+            // rolls back the whole cancellation, so the order stays PENDING.
+            if (restoredQuantity > MAX_STOCK_QUANTITY) {
+                throw ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot cancel: restoring stock would exceed the maximum of $MAX_STOCK_QUANTITY"
+                )
+            }
+
+            stock.quantity = restoredQuantity
         }
     }
 }
