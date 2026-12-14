@@ -33,6 +33,13 @@ interface OrderRepository : JpaRepository<Order, Long> {
     @Query("SELECT o FROM Order o WHERE o.id = :orderId")
     fun findByIdForUpdate(@Param("orderId") orderId: Long): Order?
 
+    @Query("""
+        SELECT o.cafeteria.cafeteriaId
+        FROM Order o
+        WHERE o.id = :orderId
+    """)
+    fun findCafeteriaIdByOrderId(@Param("orderId") orderId: Long): Int?
+
     fun findAllByCustomer_IdOrderByCreatedAtDesc(customerId: Long): List<Order>
 
     fun findByIdAndCustomer_Id(orderId: Long, customerId: Long): Order?

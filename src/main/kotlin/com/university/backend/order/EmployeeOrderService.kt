@@ -13,39 +13,32 @@ import com.university.backend.payment.dtos.ReceiptItemResponse
 import com.university.backend.payment.dtos.ReceiptResponse
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
-import com.university.backend.stock.Stock
 import com.university.backend.stock.StockHistoryRecorder
-import com.university.backend.stock.StockRepository
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.security.core.context.SecurityContextHolder
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @Service
 @Transactional(readOnly = true)
 class EmployeeOrderService(
     private val orderRepository: OrderRepository,
-    private val stockRepository: StockRepository,
     private val personRepository: PersonRepository,
     private val cafeteriaRepository: CafeteriaRepository,
+    private val orderCancellationService: OrderCancellationService,
     private val stockHistoryRecorder: StockHistoryRecorder,
     private val receiptRepository: ReceiptRepository,
     private val paymentRepository: PaymentRepository
 ) {
 
-
     @Transactional
     fun confirmPayment(orderId: Long): ConfirmPaymentResponse {
-
-
         val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
-
-
         val employeeCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
@@ -65,7 +58,11 @@ class EmployeeOrderService(
                 HttpStatus.CONFLICT,
                 "Cancelled orders cannot be paid"
             )
-            OrderStatus.PENDING, OrderStatus.ACCEPTED -> Unit
+            OrderStatus.PENDING -> throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Only ACCEPTED orders can have payment confirmed (current status: ${order.status})"
+            )
+            OrderStatus.ACCEPTED -> Unit
         }
 
         val orderIdValue = order.id
@@ -136,7 +133,6 @@ class EmployeeOrderService(
         )
     }
 
-    /** e.g. RCP-20261213-000042: issue date + zero-padded order id (one receipt per order). */
     private fun buildReceiptNumber(orderId: Long, issuedAt: LocalDateTime): String =
         "RCP-" + issuedAt.format(DateTimeFormatter.ofPattern("yyyyMMdd")) +
             "-" + orderId.toString().padStart(6, '0')
@@ -147,81 +143,61 @@ class EmployeeOrderService(
         val employeeCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
-        val order = orderRepository.findDetailsById(orderId)
+        val orderCafeteriaId = orderRepository.findCafeteriaIdByOrderId(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
-
-        val orderCafeteriaId = order.cafeteria?.cafeteriaId
-            ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Order cafeteria is missing")
 
         if (orderCafeteriaId != employeeCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria order")
         }
-        if (order.status != OrderStatus.PENDING) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "Only PENDING orders can be cancelled (current status: ${order.status})"
-            )
-        }
-        order.status = OrderStatus.CANCELLED
-        order.updatedAt = LocalDateTime.now()
-        val savedOrder = orderRepository.saveAndFlush(order)
+
         val employeeId = employee.id
             ?: throw IllegalStateException("Employee ID cannot be null")
 
-        for (orderItem in order.items) {
-            val stockRef = orderItem.stock
-                ?: throw IllegalStateException("OrderItem ${orderItem.id} has no associated Stock")
-            val stockId = stockRef.stockId
-                ?: throw IllegalStateException("Stock ID cannot be null")
+        val cancelledOrder = orderCancellationService.cancelOrder(orderId)
 
-            val lockedStock: Stock = stockRepository.findByIdForUpdate(stockId)
-                ?: throw ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Stock record not found for item '${orderItem.itemName}'"
-                )
-
-            val previousQuantity = lockedStock.quantity
-            val newQuantity = try {
-                Math.addExact(previousQuantity, orderItem.quantity)
-            } catch (_: ArithmeticException) {
-                throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock quantity overflow")
-            }
-
-            lockedStock.quantity = newQuantity
-            val savedStock = stockRepository.save(lockedStock)
-
+        for (orderItem in cancelledOrder.items) {
+            val stock = orderItem.stock ?: continue
+            val newQuantity = stock.quantity
+            val previousQuantity = newQuantity - orderItem.quantity
             stockHistoryRecorder.recordStockChange(
-                stock = savedStock,
+                stock = stock,
                 employeeId = employeeId,
                 previousQuantity = previousQuantity,
                 newQuantity = newQuantity
             )
         }
 
-        return savedOrder.toEmployeeOrderResponse()
+        return cancelledOrder.toEmployeeOrderResponse()
     }
+
     @Transactional
     fun acceptOrder(orderId: Long): EmployeeOrderResponse {
         val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
         val authenticatedCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
-        val order = orderRepository.findDetailsById(orderId)
+
+        val order = orderRepository.findByIdForUpdate(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
+
         val orderCafeteriaId = order.cafeteria?.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Order cafeteria is missing")
+
         if (orderCafeteriaId != authenticatedCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria order")
         }
+
         if (order.status != OrderStatus.PENDING) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Only PENDING orders can be accepted (current status: ${order.status})"
             )
         }
+
         order.status = OrderStatus.ACCEPTED
         order.updatedAt = LocalDateTime.now()
         return orderRepository.save(order).toEmployeeOrderResponse()
     }
+
     fun getEmployeeOrders(
         employeeCafeteriaId: Int,
         status: OrderStatus?
@@ -229,10 +205,13 @@ class EmployeeOrderService(
         val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
         val authenticatedCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
-        if (employeeCafeteriaId != authenticatedCafeteriaId) {
+
+        val effectiveCafeteriaId = if (employeeCafeteriaId == 0) authenticatedCafeteriaId else employeeCafeteriaId
+        if (effectiveCafeteriaId != authenticatedCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria orders")
         }
-        return orderRepository.findEmployeeOrders(employeeCafeteriaId.toLong(), status)
+
+        return orderRepository.findEmployeeOrders(effectiveCafeteriaId.toLong(), status)
             .map { it.toEmployeeOrderResponse() }
     }
 
@@ -243,16 +222,19 @@ class EmployeeOrderService(
         val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
         val authenticatedCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
-        if (employeeCafeteriaId != authenticatedCafeteriaId) {
+
+        val effectiveCafeteriaId = if (employeeCafeteriaId == 0) authenticatedCafeteriaId else employeeCafeteriaId
+        if (effectiveCafeteriaId != authenticatedCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria orders")
         }
+
         val order = orderRepository.findDetailsById(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
 
         val orderCafeteriaId = order.cafeteria?.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Order cafeteria is missing")
 
-        if (orderCafeteriaId != employeeCafeteriaId) {
+        if (orderCafeteriaId != effectiveCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria order")
         }
 
@@ -288,6 +270,7 @@ class EmployeeOrderService(
     private fun Order.toEmployeeOrderResponse(): EmployeeOrderResponse {
         val cafeteriaId = (this.cafeteria?.cafeteriaId ?: 0).toLong()
         val cafeteriaName = this.cafeteria?.name ?: ""
+
         val mappedItems = this.items.map { item ->
             val qty = item.quantity
             val subtotal = item.unitPrice.multiply(BigDecimal.valueOf(qty.toLong()))
