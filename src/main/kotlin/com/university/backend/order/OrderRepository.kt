@@ -8,6 +8,35 @@ import org.springframework.data.repository.query.Param
 
 interface OrderRepository : JpaRepository<Order, Long> {
 
+    // --- Employee & General Order Queries ---
+
+    @Query("""
+        SELECT DISTINCT o FROM Order o
+        JOIN FETCH o.cafeteria c
+        LEFT JOIN FETCH o.items i
+        WHERE c.id = :cafeteriaId
+          AND (:status IS NULL OR o.status = :status)
+        ORDER BY o.createdAt DESC
+    """)
+    fun findEmployeeOrders(
+        @Param("cafeteriaId") cafeteriaId: Long,
+        @Param("status") status: OrderStatus?
+    ): List<Order>
+
+    @Query("""
+        SELECT o FROM Order o
+        JOIN FETCH o.cafeteria c
+        LEFT JOIN FETCH o.items i
+        WHERE o.id = :orderId
+    """)
+    fun findDetailsById(@Param("orderId") orderId: Long): Order?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :orderId")
+    fun findByIdForUpdate(@Param("orderId") orderId: Long): Order?
+
+    // --- Customer Order Queries ---
+
     fun findAllByCustomer_IdOrderByCreatedAtDesc(customerId: Long): List<Order>
 
     fun findByIdAndCustomer_Id(orderId: Long, customerId: Long): Order?
@@ -16,7 +45,7 @@ interface OrderRepository : JpaRepository<Order, Long> {
     @Query("""
         SELECT o FROM Order o
         WHERE o.id = :orderId
-        AND o.customer.id = :customerId
+          AND o.customer.id = :customerId
     """)
     fun findByIdAndCustomer_IdForUpdate(
         @Param("orderId") orderId: Long,
