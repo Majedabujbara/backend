@@ -1,4 +1,3 @@
-
 package com.university.backend.order
 
 import com.university.backend.stock.Stock
@@ -35,50 +34,22 @@ class CustomerOrderStockService(
             )
         }
 
-        // Get active stock records for the selected cafeteria
-        val availableStocks =
-            stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
+        // Lock each stock row first (SELECT ... FOR UPDATE) and only then read its quantity.
+        // Nothing is loaded without a lock beforehand, so the quantity seen here is always
+        // the current one and two orders cannot sell the same units.
+        // Rows are locked in item-id order so concurrent orders never deadlock.
+        val lockedStocks = linkedMapOf<Int, Stock>()
 
-        // Map item IDs to their stock IDs
-        val stockIdsByItemId = availableStocks.mapNotNull { stock ->
-            val itemId = stock.item?.itemId
-            val stockId = stock.stockId
+        for (itemId in requestedItems.keys.sorted()) {
 
-            if (itemId != null && stockId != null) {
-                itemId to stockId
-            } else {
-                null
-            }
-        }.toMap()
-
-        // Find the stock record for every requested item
-        val requestedStockIds = requestedItems.keys.map { itemId ->
-
-            val stockId = stockIdsByItemId[itemId]
+            val stock = stockRepository.findByCafeteriaAndItemForUpdate(cafeteriaId, itemId)
                 ?: throw ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "Active stock not found for item $itemId"
                 )
 
-            itemId to stockId
-        }.sortedBy { it.second }
-
-        // Lock stock records in a consistent order
-        val lockedStocks = linkedMapOf<Int, Stock>()
-
-        for ((itemId, stockId) in requestedStockIds) {
-
-            val stock = stockRepository.findByIdForUpdate(stockId)
-                ?: throw ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Stock record not found"
-                )
-
-            if (
-                !stock.active ||
-                stock.cafeteria?.cafeteriaId != cafeteriaId ||
-                stock.item?.itemId != itemId
-            ) {
+            // Reject stock that is inactive, or whose item was deleted from the catalog
+            if (!stock.active || stock.item?.active != true) {
                 throw ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Requested item is not available in this cafeteria"

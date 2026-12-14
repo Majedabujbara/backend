@@ -276,7 +276,7 @@ class EmployeeOrderService(
             val subtotal = item.unitPrice.multiply(BigDecimal.valueOf(qty.toLong()))
 
             EmployeeOrderItemResponse(
-                itemId = item.stock?.stockId?.toLong(),
+                itemId = item.stock?.item?.itemId?.toLong(),
                 itemName = item.itemName,
                 quantity = qty,
                 unitPrice = item.unitPrice,

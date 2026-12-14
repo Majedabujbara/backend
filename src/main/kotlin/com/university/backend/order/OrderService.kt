@@ -6,14 +6,11 @@ import com.university.backend.security.CurrentUserProvider
 import com.university.backend.order.dto.CreateOrderRequest
 import com.university.backend.order.dto.OrderResponse
 import com.university.backend.order.dto.OrderItemResponse
-import com.university.backend.stock.Stock
-import com.university.backend.stock.StockRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.time.LocalDateTime
 
 @Service
 class OrderService(
@@ -22,7 +19,7 @@ class OrderService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
     private val currentUserProvider: CurrentUserProvider,
-    private val stockRepository: StockRepository
+    private val orderCancellationService: OrderCancellationService
 ) {
 
     // Create a new order
@@ -170,56 +167,16 @@ class OrderService(
 
         val customerId = currentUserProvider.userId
 
-        // Find the order belonging to the logged-in customer
-        val order = orderRepository
-            .findByIdAndCustomer_IdForUpdate(orderId, customerId)
+        // Customers can only cancel their own orders
+        orderRepository.findByIdAndCustomer_Id(orderId, customerId)
             ?: throw ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Order not found"
             )
 
-        // Only pending orders can be cancelled
-        if (order.status != OrderStatus.PENDING) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "Only pending orders can be cancelled"
-            )
-        }
-
-        // Calculate the quantities that must be returned to stock
-        val stockQuantities = mutableMapOf<Int, Int>()
-
-        for (orderItem in order.items) {
-
-            val stockId = orderItem.stock?.stockId
-                ?: throw IllegalStateException("Order item stock is missing")
-
-            stockQuantities[stockId] =
-                (stockQuantities[stockId] ?: 0) + orderItem.quantity
-        }
-
-        // Lock stock records before restoring quantities
-        val lockedStocks = mutableMapOf<Int, Stock>()
-
-        for (stockId in stockQuantities.keys.sorted()) {
-
-            val stock = stockRepository.findByIdForUpdate(stockId)
-                ?: throw ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Stock record not found"
-                )
-
-            lockedStocks[stockId] = stock
-        }
-
-        // Restore the quantities
-        for ((stockId, stock) in lockedStocks) {
-            stock.quantity += stockQuantities.getValue(stockId)
-        }
-
-        // Update order status
-        order.status = OrderStatus.CANCELLED
-        order.updatedAt = LocalDateTime.now()
+        // Same cancel logic as the employee endpoint: locks the order, allows PENDING
+        // only (409 otherwise), sets CANCELLED and restores the stock.
+        val order = orderCancellationService.cancelOrder(orderId)
 
         return toOrderResponse(order)
     }
