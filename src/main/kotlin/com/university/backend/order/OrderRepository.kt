@@ -29,8 +29,22 @@ interface OrderRepository : JpaRepository<Order, Long> {
     """)
     fun findDetailsById(@Param("orderId") orderId: Long): Order?
 
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :orderId")
     fun findByIdForUpdate(@Param("orderId") orderId: Long): Order?
+
+    fun findAllByCustomer_IdOrderByCreatedAtDesc(customerId: Long): List<Order>
+
+    fun findByIdAndCustomer_Id(orderId: Long, customerId: Long): Order?
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT o FROM Order o
+        WHERE o.id = :orderId
+          AND o.customer.id = :customerId
+    """)
+    fun findByIdAndCustomer_IdForUpdate(
+        @Param("orderId") orderId: Long,
+        @Param("customerId") customerId: Long
+    ): Order?
 }
