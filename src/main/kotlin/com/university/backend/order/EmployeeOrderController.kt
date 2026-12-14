@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/employee/orders")
+@PreAuthorize("hasRole('EMPLOYEE')")
 class EmployeeOrderController(
     private val employeeOrderService: EmployeeOrderService
 ) {
@@ -44,14 +45,12 @@ class EmployeeOrderController(
     }
 
     @PatchMapping("/{orderId}/cancel")
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun cancelOrder(@PathVariable orderId: Long): ResponseEntity<EmployeeOrderResponse> {
         val cancelledOrder = employeeOrderService.cancelOrder(orderId)
         return ResponseEntity.ok(cancelledOrder)
     }
 
     @PostMapping("/{orderId}/confirm-payment")
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun confirmPayment(@PathVariable orderId: Long): ResponseEntity<ConfirmPaymentResponse> {
         val result = employeeOrderService.confirmPayment(orderId)
         return ResponseEntity.status(HttpStatus.CREATED).body(result)
