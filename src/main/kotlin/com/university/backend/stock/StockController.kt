@@ -7,6 +7,7 @@ import com.university.backend.stock.dtos.StockResponse
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/employee/inventory")
+@PreAuthorize("hasRole('EMPLOYEE')")
 class StockController(
     private val stockService: StockService
 ) {
