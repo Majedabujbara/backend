@@ -8,8 +8,6 @@ import org.springframework.data.repository.query.Param
 
 interface OrderRepository : JpaRepository<Order, Long> {
 
-    // --- Employee & General Order Queries ---
-
     @Query("""
         SELECT DISTINCT o FROM Order o
         JOIN FETCH o.cafeteria c
@@ -34,8 +32,6 @@ interface OrderRepository : JpaRepository<Order, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT o FROM Order o WHERE o.id = :orderId")
     fun findByIdForUpdate(@Param("orderId") orderId: Long): Order?
-
-    // --- Customer Order Queries ---
 
     fun findAllByCustomer_IdOrderByCreatedAtDesc(customerId: Long): List<Order>
 

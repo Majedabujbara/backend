@@ -1,22 +1,25 @@
 package com.university.backend.order
 
+import com.university.backend.payment.dtos.ConfirmPaymentResponse
+import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/employee/orders")
+@PreAuthorize("hasRole('EMPLOYEE')")
 class EmployeeOrderController(
     private val employeeOrderService: EmployeeOrderService
 ) {
 
     @GetMapping
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun getOrders(
         @RequestParam(required = false) status: OrderStatus?,
         @RequestParam(required = false) cafeteriaId: Long?
@@ -29,7 +32,6 @@ class EmployeeOrderController(
     }
 
     @GetMapping("/{orderId}")
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun getOrderDetails(
         @PathVariable orderId: Long,
         @RequestParam(required = false) cafeteriaId: Long?
@@ -42,16 +44,20 @@ class EmployeeOrderController(
     }
 
     @PatchMapping("/{orderId}/accept")
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun acceptOrder(@PathVariable orderId: Long): ResponseEntity<EmployeeOrderResponse> {
         val acceptedOrder = employeeOrderService.acceptOrder(orderId)
         return ResponseEntity.ok(acceptedOrder)
     }
 
     @PatchMapping("/{orderId}/cancel")
-    @PreAuthorize("hasRole('EMPLOYEE')")
     fun cancelOrder(@PathVariable orderId: Long): ResponseEntity<EmployeeOrderResponse> {
         val cancelledOrder = employeeOrderService.cancelOrder(orderId)
         return ResponseEntity.ok(cancelledOrder)
+    }
+
+    @PostMapping("/{orderId}/confirm-payment")
+    fun confirmPayment(@PathVariable orderId: Long): ResponseEntity<ConfirmPaymentResponse> {
+        val result = employeeOrderService.confirmPayment(orderId)
+        return ResponseEntity.status(HttpStatus.CREATED).body(result)
     }
 }
