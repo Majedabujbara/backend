@@ -14,6 +14,14 @@ class StockRestorationService(
 
         order.items.forEach { orderItem ->
 
+            // 1. Check quantity first
+            if (orderItem.quantity <= 0) {
+                throw IllegalArgumentException(
+                    "Order item quantity must be positive"
+                )
+            }
+
+            // 2. Get stock ID
             val stockId = orderItem.stock?.stockId
                 ?: throw IllegalStateException(
                     "Stock not found for order item ${orderItem.id}"
