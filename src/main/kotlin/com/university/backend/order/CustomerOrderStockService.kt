@@ -67,7 +67,7 @@ class CustomerOrderStockService(
             if (stock.quantity < quantity) {
                 throw ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Insufficient stock for item $itemId"
+                    "Not enough ${stock.item?.name ?: "of item $itemId"} in stock (only ${stock.quantity} left)"
                 )
             }
         }

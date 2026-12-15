@@ -74,13 +74,15 @@ class CafeteriaService(
             .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
 
         val menuItems = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
-            .filter { stock -> stock.quantity > 0 && stock.item != null }
+            // Hide items the admin removed from the catalog: they can no longer be ordered.
+            .filter { stock -> stock.quantity > 0 && stock.item?.active == true }
             .map { stock ->
                 val item = requireNotNull(stock.item)
                 mapOf(
                     "itemId" to (item.itemId ?: 0),
                     "name" to item.name,
                     "price" to item.price,
+                    "quantity" to stock.quantity,
                     "available" to true
                 )
             }
