@@ -213,4 +213,39 @@ class GlobalExceptionHandler {
             .status(HttpStatus.FORBIDDEN)
             .body(response)
     }
+    @ExceptionHandler(ReceiptOrderNotFoundException::class)
+    fun handleReceiptOrderNotFound(
+        exception: ReceiptOrderNotFoundException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Order not found"
+        )
+        return ResponseEntity
+            .status(HttpStatus.NOT_FOUND)
+            .body(response)
+    }
+
+    @ExceptionHandler(ReceiptOrderAccessDeniedException::class)
+    fun handleReceiptOrderAccessDenied(
+        exception: ReceiptOrderAccessDeniedException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Access denied for order"
+        )
+        return ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
+            .body(response)
+    }
+
+    @ExceptionHandler(ReceiptOrderNotCompletedException::class)
+    fun handleReceiptOrderNotCompleted(
+        exception: ReceiptOrderNotCompletedException
+    ): ResponseEntity<ApiErrorResponse> {
+        val response = ApiErrorResponse(
+            message = exception.message ?: "Order is not completed"
+        )
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(response)
+    }
 }
