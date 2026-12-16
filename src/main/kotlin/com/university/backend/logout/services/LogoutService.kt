@@ -34,7 +34,8 @@ class LogoutService(
 
         val email = SecurityContextHolder.getContext().authentication?.name
         if (!email.isNullOrBlank()) {
-            personRepository.findByEmail(email).ifPresent { person ->
+            // Only the active account: a deleted account may share the same email.
+            personRepository.findByEmailAndDeletedAtIsNull(email).ifPresent { person ->
                 val personId = person.id
                 if (personId != null) {
                     sessionRepository.findByPerson_IdAndRevokedFalse(personId).ifPresent { session ->
