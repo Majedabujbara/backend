@@ -34,7 +34,7 @@ class Order {
         nullable = false,
         foreignKey = ForeignKey(name = "fk_orders_customer")
     )
-    var customer: Person? = null
+    lateinit var customer: Person
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
@@ -42,8 +42,8 @@ class Order {
         nullable = false,
         foreignKey = ForeignKey(name = "fk_orders_cafeteria")
     )
-    var cafeteria: Cafeteria? = null
+    lateinit var cafeteria: Cafeteria
 
-    @OneToMany(mappedBy = "order", cascade = [CascadeType.ALL], orphanRemoval = true)
+    @OneToMany(mappedBy = "order", cascade = [CascadeType.ALL])
     var items: MutableList<OrderItem> = mutableListOf()
 }
