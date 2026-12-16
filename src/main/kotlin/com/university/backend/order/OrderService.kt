@@ -1,11 +1,11 @@
 ﻿package com.university.backend.order
 
 import com.university.backend.cafeteria.CafeteriaRepository
+import com.university.backend.order.dto.CreateOrderRequest
+import com.university.backend.order.dto.OrderItemResponse
+import com.university.backend.order.dto.OrderResponse
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
-import com.university.backend.order.dto.CreateOrderRequest
-import com.university.backend.order.dto.OrderResponse
-import com.university.backend.order.dto.OrderItemResponse
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -200,12 +200,10 @@ class OrderService(
             createdAt = order.createdAt,
 
             items = order.items.map { orderItem ->
-                val item = orderItem.stock?.item
-                    ?: throw IllegalStateException("Order item is missing")
+                val resolvedItemId = orderItem.stock?.item?.itemId ?: 0
 
                 OrderItemResponse(
-                    itemId = item.itemId
-                        ?: throw IllegalStateException("Item ID is missing"),
+                    itemId = resolvedItemId,
                     itemName = orderItem.itemName,
                     quantity = orderItem.quantity,
                     unitPrice = orderItem.unitPrice,
