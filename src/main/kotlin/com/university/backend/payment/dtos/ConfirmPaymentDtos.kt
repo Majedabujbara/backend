@@ -2,8 +2,15 @@ package com.university.backend.payment.dtos
 
 import com.university.backend.order.OrderStatus
 import com.university.backend.payment.PaymentMethod
+import jakarta.validation.constraints.NotNull
 import java.math.BigDecimal
 import java.time.LocalDateTime
+
+/** Body of POST /api/employee/orders/{orderId}/confirm-payment, e.g. { "paymentMethod": "VISA" }. */
+data class ConfirmPaymentRequest(
+    @field:NotNull(message = "Payment method is required")
+    val paymentMethod: PaymentMethod?
+)
 
 data class ReceiptItemResponse(
     val itemName: String,

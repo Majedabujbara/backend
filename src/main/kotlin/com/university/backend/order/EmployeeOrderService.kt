@@ -35,7 +35,7 @@ class EmployeeOrderService(
 ) {
 
     @Transactional
-    fun confirmPayment(orderId: Long): ConfirmPaymentResponse {
+    fun confirmPayment(orderId: Long, paymentMethod: PaymentMethod): ConfirmPaymentResponse {
         val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
         val employeeCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
@@ -95,7 +95,7 @@ class EmployeeOrderService(
         val payment = try {
             paymentRepository.saveAndFlush(Payment().apply {
                 this.receipt = receipt
-                this.paymentMethod = PaymentMethod.CASH
+                this.paymentMethod = paymentMethod
                 this.amount = order.totalPrice
                 this.paidAt = now
                 this.confirmedByEmployee = employee
