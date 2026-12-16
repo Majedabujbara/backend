@@ -167,8 +167,10 @@ class OrderService(
 
         val customerId = currentUserProvider.userId
 
-        // Customers can only cancel their own orders
-        orderRepository.findByIdAndCustomer_Id(orderId, customerId)
+        // Customers can only cancel their own orders.
+        // Lock the row while checking ownership, so the status checked next is the
+        // current one and an order accepted a moment ago can't be cancelled.
+        orderRepository.findByIdAndCustomer_IdForUpdate(orderId, customerId)
             ?: throw ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Order not found"

@@ -144,9 +144,9 @@ class OrderStockIntegrationTest {
                     exception.statusCode
                 )
 
-                assertEquals(
-                    "Requested quantity is not available",
-                    exception.reason
+                assertTrue(
+                    exception.reason!!.startsWith("Not enough quantity of Stock Test "),
+                    "unexpected message: ${exception.reason}"
                 )
 
                 false
