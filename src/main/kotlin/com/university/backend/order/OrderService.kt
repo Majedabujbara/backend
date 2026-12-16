@@ -15,7 +15,7 @@ import java.math.BigDecimal
 @Service
 class OrderService(
     private val orderRepository: OrderRepository,
-    private val orderStockService: CustomerOrderStockService,
+    private val orderStockService: OrderStockService,
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
     private val currentUserProvider: CurrentUserProvider,
