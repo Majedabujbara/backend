@@ -15,7 +15,6 @@ import com.university.backend.payment.dtos.ReceiptResponse
 import com.university.backend.order.dtos.EmployeeOrderResponse
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
-import com.university.backend.stock.StockHistoryRecorder
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
@@ -33,7 +32,6 @@ class EmployeeOrderService(
     private val personRepository: PersonRepository,
     private val cafeteriaRepository: CafeteriaRepository,
     private val orderCancellationService: OrderCancellationService,
-    private val stockHistoryRecorder: StockHistoryRecorder,
     private val receiptRepository: ReceiptRepository,
     private val paymentRepository: PaymentRepository
 ) {
@@ -142,7 +140,7 @@ class EmployeeOrderService(
 
     @Transactional
     fun cancelOrder(orderId: Long): EmployeeOrderResponse {
-        val (employee, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
         val employeeCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
@@ -153,22 +151,9 @@ class EmployeeOrderService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria order")
         }
 
-        val employeeId = employee.id
-            ?: throw IllegalStateException("Employee ID cannot be null")
-
+        // Restores the stock of every item in the order. No stock history row is written:
+        // history only records employees adding stock, not stock returned by a cancellation.
         val cancelledOrder = orderCancellationService.cancelOrder(orderId)
-
-        for (orderItem in cancelledOrder.items) {
-            val stock = orderItem.stock ?: continue
-            val newQuantity = stock.quantity
-            val previousQuantity = newQuantity - orderItem.quantity
-            stockHistoryRecorder.recordStockChange(
-                stock = stock,
-                employeeId = employeeId,
-                previousQuantity = previousQuantity,
-                newQuantity = newQuantity
-            )
-        }
 
         return cancelledOrder.toEmployeeOrderResponse()
     }

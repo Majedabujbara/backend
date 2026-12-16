@@ -1,5 +1,6 @@
 package com.university.backend.order
 
+import com.university.backend.item.Item
 import com.university.backend.stock.Stock
 import com.university.backend.stock.StockRepository
 import org.junit.jupiter.api.Assertions.*
@@ -190,5 +191,46 @@ class OrderStockServiceTest {
 
         assertEquals(7, firstStock.quantity)
         assertEquals(8, secondStock.quantity)
+    }
+
+    @Test
+    fun `insufficient stock message names the item`() {
+        val stock = Stock(
+            stockId = 1,
+            item = Item(itemId = 5, name = "Lemon Juice"),
+            quantity = 2
+        )
+
+        `when`(
+            stockRepository.findByCafeteriaAndItemForUpdate(1, 5)
+        ).thenReturn(stock)
+
+        val exception = assertThrows(
+            ResponseStatusException::class.java
+        ) {
+            service.deductStock(1, mapOf(5 to 3))
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Not enough quantity of Lemon Juice", exception.reason)
+        assertEquals(2, stock.quantity)
+    }
+
+    @Test
+    fun `item deleted from the catalog can still be ordered while stock remains`() {
+        val stock = Stock(
+            stockId = 1,
+            item = Item(itemId = 5, name = "Old Donut", active = false),
+            quantity = 2
+        )
+
+        `when`(
+            stockRepository.findByCafeteriaAndItemForUpdate(1, 5)
+        ).thenReturn(stock)
+
+        val result = service.deductStock(1, mapOf(5 to 2))
+
+        assertEquals(0, stock.quantity)
+        assertSame(stock, result[5])
     }
 }
