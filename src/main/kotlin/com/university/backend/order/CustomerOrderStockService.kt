@@ -48,8 +48,9 @@ class CustomerOrderStockService(
                     "Active stock not found for item $itemId"
                 )
 
-            // Reject stock that is inactive, or whose item was deleted from the catalog
-            if (!stock.active || stock.item?.active != true) {
+            // Reject inactive stock. An item deleted from the catalog can still be ordered
+            // until its remaining stock runs out; it just can't be restocked.
+            if (!stock.active || stock.item == null) {
                 throw ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Requested item is not available in this cafeteria"
@@ -67,7 +68,7 @@ class CustomerOrderStockService(
             if (stock.quantity < quantity) {
                 throw ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Not enough ${stock.item?.name ?: "of item $itemId"} in stock (only ${stock.quantity} left)"
+                    "Not enough quantity of ${stock.item?.name ?: "item $itemId"}"
                 )
             }
         }
