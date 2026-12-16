@@ -14,12 +14,12 @@ interface OrderRepository : JpaRepository<Order, Long> {
         LEFT JOIN FETCH o.items i
         LEFT JOIN FETCH i.stock s
         LEFT JOIN FETCH s.item
-        WHERE c.id = :cafeteriaId
+        WHERE c.cafeteriaId = :cafeteriaId
           AND (:status IS NULL OR o.status = :status)
         ORDER BY o.createdAt DESC
     """)
     fun findEmployeeOrders(
-        @Param("cafeteriaId") cafeteriaId: Long,
+        @Param("cafeteriaId") cafeteriaId: Int,
         @Param("status") status: OrderStatus?
     ): List<Order>
 

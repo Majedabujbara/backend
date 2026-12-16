@@ -185,9 +185,7 @@ class OrderService(
 
     // Convert Order entity to OrderResponse DTO
     private fun toOrderResponse(order: Order): OrderResponse {
-
         val cafeteria = order.cafeteria
-            ?: throw IllegalStateException("Order cafeteria is missing")
 
         return OrderResponse(
             orderId = order.id
@@ -202,7 +200,6 @@ class OrderService(
             createdAt = order.createdAt,
 
             items = order.items.map { orderItem ->
-
                 val item = orderItem.stock?.item
                     ?: throw IllegalStateException("Order item is missing")
 

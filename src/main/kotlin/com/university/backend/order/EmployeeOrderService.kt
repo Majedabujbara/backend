@@ -2,6 +2,7 @@ package com.university.backend.order
 
 import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
+import com.university.backend.order.dtos.EmployeeOrderItemResponse
 import com.university.backend.payment.Payment
 import com.university.backend.payment.PaymentMethod
 import com.university.backend.payment.PaymentRepository
@@ -11,6 +12,7 @@ import com.university.backend.payment.dtos.ConfirmPaymentResponse
 import com.university.backend.payment.dtos.PaymentResponse
 import com.university.backend.payment.dtos.ReceiptItemResponse
 import com.university.backend.payment.dtos.ReceiptResponse
+import com.university.backend.order.dtos.EmployeeOrderResponse
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
 import org.springframework.dao.DataIntegrityViolationException
@@ -43,7 +45,8 @@ class EmployeeOrderService(
         val order = orderRepository.findByIdForUpdate(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
 
-        if (order.cafeteria?.cafeteriaId != employeeCafeteriaId) {
+        // edited: order.cafeteria is non-null (lateinit var on Order)
+        if (order.cafeteria.cafeteriaId != employeeCafeteriaId) {
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria order")
         }
 
@@ -133,7 +136,7 @@ class EmployeeOrderService(
 
     private fun buildReceiptNumber(orderId: Long, issuedAt: LocalDateTime): String =
         "RCP-" + issuedAt.format(DateTimeFormatter.ofPattern("yyyyMMdd")) +
-            "-" + orderId.toString().padStart(6, '0')
+                "-" + orderId.toString().padStart(6, '0')
 
     @Transactional
     fun cancelOrder(orderId: Long): EmployeeOrderResponse {
@@ -164,7 +167,8 @@ class EmployeeOrderService(
         val order = orderRepository.findByIdForUpdate(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
 
-        val orderCafeteriaId = order.cafeteria?.cafeteriaId
+        // edited: direct access to order.cafeteria.cafeteriaId
+        val orderCafeteriaId = order.cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Order cafeteria is missing")
 
         if (orderCafeteriaId != authenticatedCafeteriaId) {
@@ -196,7 +200,8 @@ class EmployeeOrderService(
             throw ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied to this cafeteria orders")
         }
 
-        return orderRepository.findEmployeeOrders(effectiveCafeteriaId.toLong(), status)
+        // edited: pass Int directly instead of converting to Long
+        return orderRepository.findEmployeeOrders(effectiveCafeteriaId, status)
             .map { it.toEmployeeOrderResponse() }
     }
 
@@ -216,7 +221,8 @@ class EmployeeOrderService(
         val order = orderRepository.findDetailsById(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
 
-        val orderCafeteriaId = order.cafeteria?.cafeteriaId
+        // edited: direct access to order.cafeteria.cafeteriaId
+        val orderCafeteriaId = order.cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.FORBIDDEN, "Order cafeteria is missing")
 
         if (orderCafeteriaId != effectiveCafeteriaId) {
@@ -253,15 +259,16 @@ class EmployeeOrderService(
     }
 
     private fun Order.toEmployeeOrderResponse(): EmployeeOrderResponse {
-        val cafeteriaId = (this.cafeteria?.cafeteriaId ?: 0).toLong()
-        val cafeteriaName = this.cafeteria?.name ?: ""
+        // edited: cafeteriaId is now Int without .toLong(), and order.cafeteria is non-null
+        val cafeteriaId = this.cafeteria.cafeteriaId ?: 0
+        val cafeteriaName = this.cafeteria.name
 
         val mappedItems = this.items.map { item ->
             val qty = item.quantity
             val subtotal = item.unitPrice.multiply(BigDecimal.valueOf(qty.toLong()))
 
             EmployeeOrderItemResponse(
-                itemId = item.stock?.item?.itemId?.toLong(),
+                itemId = item.stock?.item?.itemId,
                 itemName = item.itemName,
                 quantity = qty,
                 unitPrice = item.unitPrice,

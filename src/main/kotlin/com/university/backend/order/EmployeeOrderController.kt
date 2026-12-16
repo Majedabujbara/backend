@@ -3,6 +3,7 @@ package com.university.backend.order
 import com.university.backend.payment.dtos.ConfirmPaymentResponse
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import com.university.backend.order.dtos.EmployeeOrderResponse
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -22,10 +23,10 @@ class EmployeeOrderController(
     @GetMapping
     fun getOrders(
         @RequestParam(required = false) status: OrderStatus?,
-        @RequestParam(required = false) cafeteriaId: Long?
+        @RequestParam(required = false) cafeteriaId: Int?
     ): ResponseEntity<List<EmployeeOrderResponse>> {
         val orders = employeeOrderService.getEmployeeOrders(
-            employeeCafeteriaId = cafeteriaId?.toInt() ?: 0,
+            employeeCafeteriaId = cafeteriaId ?: 0,
             status = status
         )
         return ResponseEntity.ok(orders)
@@ -34,11 +35,11 @@ class EmployeeOrderController(
     @GetMapping("/{orderId}")
     fun getOrderDetails(
         @PathVariable orderId: Long,
-        @RequestParam(required = false) cafeteriaId: Long?
+        @RequestParam(required = false) cafeteriaId: Int?
     ): ResponseEntity<EmployeeOrderResponse> {
         val details = employeeOrderService.getEmployeeOrderDetails(
             orderId = orderId,
-            employeeCafeteriaId = cafeteriaId?.toInt() ?: 0
+            employeeCafeteriaId = cafeteriaId ?: 0
         )
         return ResponseEntity.ok(details)
     }
