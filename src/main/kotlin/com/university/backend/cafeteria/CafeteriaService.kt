@@ -83,6 +83,7 @@ class CafeteriaService(
                     "itemId" to (item.itemId ?: 0),
                     "name" to item.name,
                     "price" to item.price,
+                    "quantity" to stock.quantity,
                     "available" to (stock.quantity > 0)
                 )
             }
