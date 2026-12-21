@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.time.LocalDateTime
+import com.university.backend.ingredient.ItemAvailabilityService
+import com.university.backend.ingredient.ItemIngredientRepository
 
 @Service
 class CafeteriaService(
@@ -22,7 +24,9 @@ class CafeteriaService(
     private val currentUserProvider: CurrentUserProvider,
     private val personRepository: PersonRepository,
     private val sessionRepository: SessionRepository,
-    private val stockRepository: StockRepository
+    private val stockRepository: StockRepository,
+    private val itemAvailabilityService: ItemAvailabilityService,
+    private val itemIngredientRepository: ItemIngredientRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -79,12 +83,29 @@ class CafeteriaService(
             .filter { stock -> stock.item != null && (stock.quantity > 0 || stock.item?.active == true) }
             .map { stock ->
                 val item = requireNotNull(stock.item)
+
+                val available = itemAvailabilityService.isItemAvailable(
+                    itemId = requireNotNull(item.itemId),
+                    cafeteriaId = cafeteriaId,
+                    itemStockQuantity = stock.quantity
+                )
+
+                val ingredients = itemIngredientRepository
+                    .findAllByItemId(requireNotNull(item.itemId))
+                    .map { recipeIngredient ->
+                        mapOf(
+                            "ingredientId" to requireNotNull(recipeIngredient.ingredient.id),
+                            "name" to recipeIngredient.ingredient.name,
+                            "isRemovable" to recipeIngredient.removable
+                        )
+                    }
+
                 mapOf(
-                    "itemId" to (item.itemId ?: 0),
+                    "itemId" to requireNotNull(item.itemId),
                     "name" to item.name,
                     "price" to item.price,
-                    "quantity" to stock.quantity,
-                    "available" to (stock.quantity > 0)
+                    "isAvailable" to available,
+                    "ingredients" to ingredients
                 )
             }
 

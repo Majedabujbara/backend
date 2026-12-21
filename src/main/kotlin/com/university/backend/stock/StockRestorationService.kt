@@ -37,11 +37,6 @@ class StockRestorationService(
                     "Stock not found with id: $stockId"
                 )
 
-            if (orderItem.quantity <= 0) {
-                throw IllegalArgumentException(
-                    "Order item quantity must be positive"
-                )
-            }
 
             val restoredQuantity = try {
                 Math.addExact(stock.quantity, orderItem.quantity)

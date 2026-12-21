@@ -28,4 +28,14 @@ interface ItemIngredientRepository : JpaRepository<ItemIngredient, ItemIngredien
         @Param("cafeteriaId") cafeteriaId: Int,
         @Param("ingredientId") ingredientId: Int
     ): Boolean
+
+    @Query(
+        """
+    SELECT ii FROM ItemIngredient ii
+    WHERE ii.item.itemId = :itemId
+    """
+    )
+    fun findAllByItemId(
+        @Param("itemId") itemId: Int
+    ): List<ItemIngredient>
 }

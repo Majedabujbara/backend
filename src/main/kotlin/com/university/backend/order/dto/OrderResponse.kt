@@ -19,5 +19,11 @@ data class OrderItemResponse(
     val itemName: String,
     val quantity: Int,
     val unitPrice: BigDecimal,
-    val subtotal: BigDecimal
+    val subtotal: BigDecimal,
+    val removedIngredients: List<RemovedIngredientResponse> = emptyList()
+)
+
+data class RemovedIngredientResponse(
+    val ingredientId: Int?,
+    val name: String
 )

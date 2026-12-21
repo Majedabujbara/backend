@@ -4,12 +4,15 @@ import com.university.backend.order.OrderStatus
 import com.university.backend.payment.PaymentMethod
 import java.math.BigDecimal
 import java.time.LocalDateTime
+import com.university.backend.order.dto.RemovedIngredientResponse
 
 data class ReceiptItemResponse(
     val itemName: String,
     val quantity: Int,
     val unitPrice: BigDecimal,
-    val subtotal: BigDecimal
+    val subtotal: BigDecimal,
+    val removedIngredients: List<RemovedIngredientResponse> = emptyList()
+
 )
 
 data class ReceiptResponse(

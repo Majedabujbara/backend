@@ -24,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import com.university.backend.ingredient.OrderItemRemovedIngredientRepository
+import com.university.backend.order.dto.RemovedIngredientResponse
 
 @Service
 @Transactional(readOnly = true)
@@ -33,7 +35,8 @@ class EmployeeOrderService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val orderCancellationService: OrderCancellationService,
     private val receiptRepository: ReceiptRepository,
-    private val paymentRepository: PaymentRepository
+    private val paymentRepository: PaymentRepository,
+    private val orderItemRemovedIngredientRepository: OrderItemRemovedIngredientRepository
 ) {
 
     @Transactional
@@ -79,7 +82,17 @@ class EmployeeOrderService(
                 itemName = item.itemName,
                 quantity = item.quantity,
                 unitPrice = item.unitPrice,
-                subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong()))
+                subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong())),
+                removedIngredients = orderItemRemovedIngredientRepository
+                    .findAllByOrderItem_Id(
+                        item.id ?: throw IllegalStateException("Order item ID is missing")
+                    )
+                    .map { removedIngredient ->
+                        RemovedIngredientResponse(
+                            ingredientId = removedIngredient.ingredient?.id,
+                            name = removedIngredient.ingredientName
+                        )
+                    }
             )
         }
 
@@ -272,7 +285,17 @@ class EmployeeOrderService(
                 itemName = item.itemName,
                 quantity = qty,
                 unitPrice = item.unitPrice,
-                subtotal = subtotal
+                subtotal = subtotal,
+                removedIngredients = orderItemRemovedIngredientRepository
+                    .findAllByOrderItem_Id(
+                        item.id ?: throw IllegalStateException("Order item ID is missing")
+                    )
+                    .map { removedIngredient ->
+                        RemovedIngredientResponse(
+                            ingredientId = removedIngredient.ingredient?.id,
+                            name = removedIngredient.ingredientName
+                        )
+                    }
             )
         }
 

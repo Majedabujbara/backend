@@ -11,6 +11,12 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import com.university.backend.ingredient.IngredientCustomizationService
+import com.university.backend.ingredient.ItemIngredientRepository
+import com.university.backend.ingredient.OrderItemRemovedIngredient
+import com.university.backend.ingredient.OrderItemRemovedIngredientRepository
+import com.university.backend.ingredient.ItemIngredient
+import com.university.backend.order.dto.RemovedIngredientResponse
 
 @Service
 class OrderService(
@@ -19,7 +25,10 @@ class OrderService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
     private val currentUserProvider: CurrentUserProvider,
-    private val orderCancellationService: OrderCancellationService
+    private val orderCancellationService: OrderCancellationService,
+    private val itemIngredientRepository: ItemIngredientRepository,
+    private val ingredientCustomizationService: IngredientCustomizationService,
+    private val orderItemRemovedIngredientRepository: OrderItemRemovedIngredientRepository
 ) {
 
     // Create a new order
@@ -51,12 +60,47 @@ class OrderService(
                 )
             }
 
+        // Group quantities by item ID for stock deduction.
         val requestedItems = request.items
             .groupBy { it.itemId }
             .mapValues { (_, items) ->
                 items.sumOf { it.quantity }
             }
 
+// Group order lines by item and customization.
+// Different customizations create separate OrderItems.
+        val customizedItems = request.items.groupBy {
+            it.itemId to it.removedIngredientIds.sorted()
+        }
+
+// Load recipes once per item.
+        val recipes = request.items
+            .map { it.itemId }
+            .distinct()
+            .associateWith { itemId ->
+                itemIngredientRepository.findAllByItemId(itemId)
+            }
+
+// Validate all customizations before deducting stock.
+        for ((key, _) in customizedItems) {
+            val itemId = key.first
+            val removedIds = key.second
+            val recipe = recipes[itemId] ?: emptyList()
+
+            try {
+                ingredientCustomizationService.validateRemovedIngredients(
+                    recipeIngredients = recipe,
+                    removedIngredientIds = removedIds
+                )
+            } catch (e: IllegalArgumentException) {
+                throw ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    e.message ?: "Invalid ingredient customization"
+                )
+            }
+        }
+
+// Keep the existing stock deduction logic.
         val lockedStocks = orderStockService.deductStock(
             request.cafeteriaId,
             requestedItems
@@ -70,7 +114,14 @@ class OrderService(
 
         var totalPrice = BigDecimal.ZERO
 
-        for ((itemId, quantity) in requestedItems) {
+// Keep references to removed ingredients until OrderItems are saved.
+        val pendingRemovedIngredients =
+            mutableListOf<Pair<OrderItem, List<ItemIngredient>>>()
+
+        for ((key, items) in customizedItems) {
+            val itemId = key.first
+            val removedIds = key.second
+            val quantity = items.sumOf { it.quantity }
 
             val stock = lockedStocks[itemId]
                 ?: throw ResponseStatusException(
@@ -101,11 +152,39 @@ class OrderService(
             }
 
             order.items.add(orderItem)
+
+            val removedIngredients = recipes[itemId]
+                .orEmpty()
+                .filter { it.ingredient.id in removedIds }
+
+            if (removedIngredients.isNotEmpty()) {
+                pendingRemovedIngredients.add(
+                    orderItem to removedIngredients
+                )
+            }
         }
 
         order.totalPrice = totalPrice
 
         val savedOrder = orderRepository.save(order)
+
+// Save removed ingredients with their names as snapshots.
+        val removedIngredientRecords = pendingRemovedIngredients.flatMap {
+                (orderItem, ingredients) ->
+            ingredients.map { recipeIngredient ->
+                OrderItemRemovedIngredient().apply {
+                    this.orderItem = orderItem
+                    this.ingredient = recipeIngredient.ingredient
+                    this.ingredientName = recipeIngredient.ingredient.name
+                }
+            }
+        }
+
+        if (removedIngredientRecords.isNotEmpty()) {
+            orderItemRemovedIngredientRepository.saveAll(
+                removedIngredientRecords
+            )
+        }
 
         return toOrderResponse(savedOrder)
     }
@@ -209,7 +288,17 @@ class OrderService(
                     unitPrice = orderItem.unitPrice,
                     subtotal = orderItem.unitPrice.multiply(
                         BigDecimal.valueOf(orderItem.quantity.toLong())
-                    )
+                    ),
+                    removedIngredients = orderItemRemovedIngredientRepository
+                        .findAllByOrderItem_Id(
+                            orderItem.id ?: throw IllegalStateException("Order item ID is missing")
+                        )
+                        .map { removedIngredient ->
+                            RemovedIngredientResponse(
+                                ingredientId = removedIngredient.ingredient?.id,
+                                name = removedIngredient.ingredientName
+                            )
+                        }
                 )
             }
         )
