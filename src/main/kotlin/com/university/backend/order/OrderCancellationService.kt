@@ -10,7 +10,8 @@ import java.time.LocalDateTime
 @Service
 class OrderCancellationService(
     private val orderRepository: OrderRepository,
-    private val stockRestorationService: StockRestorationService
+    private val stockRestorationService: StockRestorationService,
+    private val orderIngredientService: OrderIngredientService
 ) {
 
     @Transactional
@@ -35,8 +36,9 @@ class OrderCancellationService(
         order.status = OrderStatus.CANCELLED
         order.updatedAt = LocalDateTime.now()
 
-        // 4. Restore stock quantities
+        // 4. Give back exactly what this order took: finished items, then ingredients
         stockRestorationService.restoreOrderStock(order)
+        orderIngredientService.restore(order)
 
         return order
     }

@@ -98,12 +98,12 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    fun `return 400 for insufficient stock`() {
+    fun `return 409 for insufficient stock`() {
         val response = handler.handleInsufficientStock(
             InsufficientStockException()
         )
 
-        assertEquals(HttpStatus.BAD_REQUEST, response.statusCode)
+        assertEquals(HttpStatus.CONFLICT, response.statusCode)
         assertEquals("INSUFFICIENT_STOCK", response.body?.code)
         assertEquals(
             "Requested quantity is not available",
@@ -185,7 +185,7 @@ class GlobalExceptionHandlerTest {
             .build()
 
         mockMvc.perform(get("/test/stock"))
-            .andExpect(status().isBadRequest)
+            .andExpect(status().isConflict)
             .andExpect(
                 jsonPath("$.code").value("INSUFFICIENT_STOCK")
             )

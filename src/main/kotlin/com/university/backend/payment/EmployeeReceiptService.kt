@@ -31,7 +31,8 @@ class EmployeeReceiptService(
                         itemName = item.itemName,
                         quantity = item.quantity,
                         unitPrice = item.unitPrice,
-                        subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong()))
+                        subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong())),
+                        removedIngredients = item.removedIngredientNames()
                     )
                 },
                 totalAmount = receipt.totalAmount,

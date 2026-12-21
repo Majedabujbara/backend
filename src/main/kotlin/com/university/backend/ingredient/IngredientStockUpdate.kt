@@ -1,6 +1,7 @@
 package com.university.backend.ingredient
 
 import com.university.backend.cafeteria.Cafeteria
+import com.university.backend.order.Order
 import com.university.backend.person.Person
 import jakarta.persistence.*
 import java.math.BigDecimal
@@ -22,6 +23,14 @@ class IngredientStockUpdate {
         foreignKey = ForeignKey(name = "fk_ingredient_stock_updates_employee")
     )
     lateinit var employee: Person
+
+    // Set only when an order took the ingredients
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+        name = "order_id",
+        foreignKey = ForeignKey(name = "fk_ingredient_stock_updates_order")
+    )
+    var order: Order? = null
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(

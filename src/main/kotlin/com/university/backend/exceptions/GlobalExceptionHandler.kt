@@ -260,7 +260,7 @@ class GlobalExceptionHandler {
     ): ResponseEntity<ApiErrorResponse> {
 
         return ResponseEntity
-            .badRequest()
+            .status(HttpStatus.CONFLICT)
             .body(
                 ApiErrorResponse(
                     code = "INSUFFICIENT_STOCK",
