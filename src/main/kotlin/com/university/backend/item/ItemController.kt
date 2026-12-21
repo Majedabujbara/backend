@@ -3,6 +3,7 @@ package com.university.backend.item
 import com.university.backend.item.dto.CreateItemRequest
 import com.university.backend.item.dto.ItemResponse
 import com.university.backend.item.dto.UpdateItemRequest
+import com.university.backend.item.dto.UpdateRecipeRequest
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -47,6 +48,15 @@ class ItemController(
         @Valid @RequestBody request: UpdateItemRequest
     ): ResponseEntity<ItemResponse> {
         return ResponseEntity.ok(itemService.updateItem(itemId, request))
+    }
+
+    @PutMapping("/api/admin/items/{itemId}/recipe")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun updateRecipe(
+        @PathVariable itemId: Int,
+        @Valid @RequestBody request: UpdateRecipeRequest
+    ): ResponseEntity<ItemResponse> {
+        return ResponseEntity.ok(itemService.updateRecipe(itemId, request))
     }
 
     @DeleteMapping("/api/admin/items/{itemId}")

@@ -3,7 +3,8 @@ package com.university.backend.order
 import com.university.backend.exceptions.InsufficientStockException
 import com.university.backend.ingredient.CafeteriaIngredient
 import com.university.backend.ingredient.CafeteriaIngredientRepository
-import com.university.backend.ingredient.IngredientStockUpdate
+import com.university.backend.ingredient.IngredientMovementService
+import com.university.backend.ingredient.IngredientMovementType
 import com.university.backend.ingredient.IngredientStockUpdateRepository
 import com.university.backend.ingredient.ItemIngredient
 import org.springframework.stereotype.Service
@@ -12,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-const val ORDER_DEDUCTION = "ORDER_DEDUCTION"
 
 /** Takes ingredients out of a cafeteria for an order, and puts them back when it is cancelled. */
 @Service
 class OrderIngredientService(
     private val cafeteriaIngredientRepository: CafeteriaIngredientRepository,
-    private val movementRepository: IngredientStockUpdateRepository
+    private val movementRepository: IngredientStockUpdateRepository,
+    private val movementService: IngredientMovementService
 ) {
 
     // usedIngredients: each recipe row the order uses, with how many portions use it.
@@ -49,16 +50,10 @@ class OrderIngredientService(
             }
 
             val newQuantity = balance.quantity - required
-            movementRepository.save(IngredientStockUpdate().apply {
-                this.order = order
-                this.employee = order.customer
-                this.ingredient = ingredient
-                this.cafeteria = order.cafeteria
-                this.movementType = ORDER_DEDUCTION
-                this.previousQuantity = balance.quantity
-                this.newQuantity = newQuantity
-                this.unit = ingredient.baseUnit
-            })
+            movementService.record(
+                IngredientMovementType.ORDER_DEDUCTION, ingredient, order.cafeteria,
+                balance.quantity, newQuantity, requireNotNull(order.customer.id), order
+            )
             balance.quantity = newQuantity
         }
     }
