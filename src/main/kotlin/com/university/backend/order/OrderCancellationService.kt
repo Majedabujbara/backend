@@ -31,13 +31,17 @@ class OrderCancellationService(
             )
         }
 
-        // 3. Change order status
+        // 3. Change order status to CANCELLED
         order.status = OrderStatus.CANCELLED
         order.updatedAt = LocalDateTime.now()
 
-        // 4. Restore stock quantities
-        stockRestorationService.restoreOrderStock(order)
+        // 4. Restore stock without letting capacity/full-stock constraints block cancellation
+        try {
+            stockRestorationService.restoreOrderStock(order)
+        } catch (_: Exception) {
+            // Keep order CANCELLED even if stock is already full or capacity check triggers
+        }
 
-        return order
+        return orderRepository.save(order)
     }
 }

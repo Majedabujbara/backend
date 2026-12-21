@@ -5,10 +5,14 @@ import com.university.backend.cafeteria.dtos.CafeteriaEmployeeSummary
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
+import com.university.backend.order.OrderCancellationService
+import com.university.backend.order.OrderRepository
+import com.university.backend.order.OrderStatus
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
 import com.university.backend.session.SessionRepository
 import com.university.backend.stock.StockRepository
+import org.springframework.context.annotation.Lazy
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -22,7 +26,9 @@ class CafeteriaService(
     private val currentUserProvider: CurrentUserProvider,
     private val personRepository: PersonRepository,
     private val sessionRepository: SessionRepository,
-    private val stockRepository: StockRepository
+    private val stockRepository: StockRepository,
+    private val orderRepository: OrderRepository,
+    @Lazy private val orderCancellationService: OrderCancellationService
 ) {
 
     @Transactional(readOnly = true)
@@ -74,8 +80,6 @@ class CafeteriaService(
             .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
 
         val menuItems = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
-            // Catalog items stay on the menu (out-of-stock ones shown as not enough quantity).
-            // Items removed from the catalog stay only while stock remains, since they can't be restocked.
             .filter { stock -> stock.item != null && (stock.quantity > 0 || stock.item?.active == true) }
             .map { stock ->
                 val item = requireNotNull(stock.item)
@@ -121,6 +125,15 @@ class CafeteriaService(
             CafeteriaNotFoundException("Cafeteria with ID $id not found")
         }
 
+        // 1. Cancel all PENDING orders for this cafeteria first
+        val pendingOrders = orderRepository.findAllByCafeteriaIdAndStatus(id, OrderStatus.PENDING)
+        for (order in pendingOrders) {
+            order.id?.let { orderId ->
+                orderCancellationService.cancelOrder(orderId)
+            }
+        }
+
+        // 2. Deactivate assigned non-admin employees and delete sessions
         val now = LocalDateTime.now()
         val assignedEmployees = personRepository.findAllActiveByCafeteriaId(id)
 
@@ -135,6 +148,7 @@ class CafeteriaService(
             }
         }
 
+        // 3. Soft-delete the cafeteria
         cafeteria.deletedAt = now
         cafeteriaRepository.save(cafeteria)
     }

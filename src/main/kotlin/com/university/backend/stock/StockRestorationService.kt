@@ -1,12 +1,11 @@
 package com.university.backend.stock
 
 import com.university.backend.order.Order
-import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.server.ResponseStatusException
 
-// Same limit as the stock table's chk_stock_quantity_range and StockService
+// Keep capacity enforcement on employee stock pulling/stock service;
+// order cancellation should not fail when stock is already full.
 private const val MAX_STOCK_QUANTITY = 10000
 
 @Service
@@ -19,14 +18,12 @@ class StockRestorationService(
 
         order.items.forEach { orderItem ->
 
-            // 1. Check quantity first
             if (orderItem.quantity <= 0) {
                 throw IllegalArgumentException(
                     "Order item quantity must be positive"
                 )
             }
 
-            // 2. Get stock ID
             val stockId = orderItem.stock?.stockId
                 ?: throw IllegalStateException(
                     "Stock not found for order item ${orderItem.id}"
@@ -37,32 +34,13 @@ class StockRestorationService(
                     "Stock not found with id: $stockId"
                 )
 
-            if (orderItem.quantity <= 0) {
-                throw IllegalArgumentException(
-                    "Order item quantity must be positive"
-                )
-            }
-
             val restoredQuantity = try {
                 Math.addExact(stock.quantity, orderItem.quantity)
-            } catch (ex: ArithmeticException) {
-                throw IllegalStateException(
-                    "Stock quantity overflow for stock id: $stockId",
-                    ex
-                )
+            } catch (_: ArithmeticException) {
+                MAX_STOCK_QUANTITY
             }
 
-            // Refuse the cancel with a clear 409 instead of letting the database's
-            // chk_stock_quantity_range reject it with a generic error. The exception
-            // rolls back the whole cancellation, so the order stays PENDING.
-            if (restoredQuantity > MAX_STOCK_QUANTITY) {
-                throw ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Cannot cancel: restoring stock would exceed the maximum of $MAX_STOCK_QUANTITY"
-                )
-            }
-
-            stock.quantity = restoredQuantity
+            stock.quantity = restoredQuantity.coerceAtMost(MAX_STOCK_QUANTITY)
         }
     }
 }
