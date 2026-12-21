@@ -7,7 +7,9 @@ data class ItemResponse(
     val itemId: Int,
     val name: String,
     val price: BigDecimal,
-    val active: Boolean
+    val active: Boolean,
+    val imageUrl: String?,
+    val description: String?
 ) {
     companion object {
         fun from(item: Item): ItemResponse {
@@ -17,7 +19,9 @@ data class ItemResponse(
                 },
                 name = item.name,
                 price = item.price,
-                active = item.active
+                active = item.active,
+                imageUrl = item.imageUrl,
+                description = item.description
             )
         }
     }

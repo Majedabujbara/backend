@@ -1,0 +1,1 @@
+ALTER TABLE items ADD COLUMN image_url VARCHAR(500), ADD COLUMN description VARCHAR(500);

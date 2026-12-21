@@ -20,5 +20,11 @@ class Item(
     var price: BigDecimal = BigDecimal.ZERO,
 
     @Column(name = "active", nullable = false)
-    var active: Boolean = true
+    var active: Boolean = true,
+
+    @Column(name = "image_url", length = 500)
+    var imageUrl: String? = null,
+
+    @Column(name = "description", length = 500)
+    var description: String? = null
 )

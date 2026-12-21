@@ -19,5 +19,11 @@ data class CreateItemRequest(
     @field:DecimalMin(value = "0.01", inclusive = true, message = "Price must be at least 0.01")
     @field:DecimalMax(value = "999.99", inclusive = true, message = "Price must not exceed 999.99")
     @field:Digits(integer = 3, fraction = 2, message = "Price must have up to 3 integer digits and 2 decimal places")
-    val price: BigDecimal
+    val price: BigDecimal,
+
+    @field:Size(max = 500, message = "Image URL must be at most 500 characters")
+    val imageUrl: String? = null,
+
+    @field:Size(max = 500, message = "Description must be at most 500 characters")
+    val description: String? = null
 )
