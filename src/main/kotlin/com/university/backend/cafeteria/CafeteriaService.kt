@@ -10,6 +10,8 @@ import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.ingredient.CafeteriaIngredientRepository
 import com.university.backend.ingredient.ItemIngredientRepository
+import com.university.backend.order.OrderRepository
+import com.university.backend.order.OrderStatus
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
 import com.university.backend.session.SessionRepository
@@ -30,7 +32,8 @@ class CafeteriaService(
     private val sessionRepository: SessionRepository,
     private val stockRepository: StockRepository,
     private val itemIngredientRepository: ItemIngredientRepository,
-    private val cafeteriaIngredientRepository: CafeteriaIngredientRepository
+    private val cafeteriaIngredientRepository: CafeteriaIngredientRepository,
+    private val orderRepository: OrderRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -149,10 +152,21 @@ class CafeteriaService(
 
     @Transactional
     fun deleteCafeteria(id: Int) {
-        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
+        val cafeteria = cafeteriaRepository.findActiveByIdForDelete(id).orElseThrow {
             CafeteriaNotFoundException("Cafeteria with ID $id not found")
         }
 
+        // 1. Unfinished orders need this cafeteria's employees, so they must be finished first
+        val pending = orderRepository.countByCafeteria_CafeteriaIdAndStatus(id, OrderStatus.PENDING)
+        val accepted = orderRepository.countByCafeteria_CafeteriaIdAndStatus(id, OrderStatus.ACCEPTED)
+        if (pending + accepted > 0) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria cannot be deleted because it has unfinished orders ($pending pending, $accepted accepted)"
+            )
+        }
+
+        // 2. Deactivate assigned non-admin employees and delete sessions
         val now = LocalDateTime.now()
         val assignedEmployees = personRepository.findAllActiveByCafeteriaId(id)
 

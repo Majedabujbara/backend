@@ -111,6 +111,19 @@ class IngredientManagementIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `employees see the active central ingredients, without the price`() {
+        val beef = ingredient("Beef", "KG", "10")
+        val hidden = ingredient("Hidden", "KG", "1")
+        send(DELETE, "/api/admin/ingredients/$hidden", admin).andExpect(status().isNoContent)
+
+        send(GET, "/api/employee/ingredients", employee).andExpect(status().isOk)
+            .andExpect(jsonPath("$[?(@.ingredientId == $beef)].stockQuantity").value(hasItem(10.0)))
+            .andExpect(jsonPath("$[?(@.ingredientId == $hidden)]").isEmpty)
+            .andExpect(jsonPath("$[?(@.unitPrice)]").isEmpty)
+        for (user in listOf(admin, customer)) send(GET, "/api/employee/ingredients", user).andExpect(status().isForbidden)
+    }
+
+    @Test
     fun `restore and transfer both reactivate the same record`() {
         val beef = ingredient("Beef", "KG", "10")
         pull(beef, "2")
@@ -178,7 +191,7 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         // No recipe or movement yet, so the unit can still change
         send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"G"}""").andExpect(status().isOk)
             .andExpect(jsonPath("$.name").value("Sea salt $tag")).andExpect(jsonPath("$.baseUnit").value("G"))
-        send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"G","stockQuantity":50}""").andExpect(status().isOk)
+        send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"G","quantityToAdd":50}""").andExpect(status().isOk)
         assertEquals(1, movements(salt))
         send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"KG"}""").andExpect(status().isConflict)
 
@@ -187,6 +200,42 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         send(GET, "/api/admin/ingredients?includeDeleted=true", admin).andExpect(jsonPath("$[*].ingredientId", hasItem(salt)))
         create("SEA SALT", "KG", "0").andExpect(status().isConflict).andExpect(jsonPath("$.message").value(containsString("Restore it")))
         send(POST, url, admin).andExpect(status().isOk).andExpect(jsonPath("$.active").value(true)).andExpect(jsonPath("$.stockQuantity").value(50.0))
+    }
+
+    @Test
+    fun `updating an ingredient adds to the central stock and never lowers it`() {
+        val beef = ingredient("Beef", "KG", "10")
+        fun update(field: String) = send(
+            PUT, "/api/admin/ingredients/$beef", admin, """{"name":"Beef $tag","unitPrice":2,"baseUnit":"KG"$field}"""
+        )
+
+        update(""","quantityToAdd":5""").andExpect(status().isOk).andExpect(jsonPath("$.stockQuantity").value(15.0))
+        update(""","quantityToAdd":-3""").andExpect(status().isBadRequest)
+        update("").andExpect(status().isOk)
+        update(""","quantityToAdd":0""").andExpect(status().isOk)
+        // The old field is ignored, so a form that still sends it cannot change the stock
+        update(""","stockQuantity":1""").andExpect(status().isOk)
+        assertAmount("15", central(beef))
+        assertEquals(2, movements(beef)) // the starting stock and the 5 KG
+    }
+
+    @Test
+    fun `adding stock during transfers loses nothing`() {
+        val beef = ingredient("Beef", "KG", "10")
+        val results = race(12) { i ->
+            if (i % 2 == 0) pull(beef, "1")
+            else send(PUT, "/api/admin/ingredients/$beef", admin, """{"name":"Beef $tag","unitPrice":2,"baseUnit":"KG","quantityToAdd":2}""")
+        }
+        assertEquals(12, results.count { it == 200 })
+        assertAmount("16", central(beef)); assertAmount("6", local(beef)) // 10 + 6*2 - 6*1
+    }
+
+    @Test
+    fun `the same name in different letter case is created only once`() {
+        repeat(6) { round ->
+            val results = race(6) { i -> create(if (i % 2 == 0) "Salt$round" else "SALT$round", "KG", "0") }
+            assertEquals(1, results.count { it == 201 }); assertEquals(5, results.count { it == 409 })
+        }
     }
 
     @Test

@@ -34,10 +34,10 @@ data class UpdateIngredientRequest(
 
     val baseUnit: IngredientUnit,
 
-    // Leave it out to keep the current central stock
-    @field:DecimalMin(value = "0", message = "Stock quantity must not be negative")
-    @field:Digits(integer = 11, fraction = 3, message = "Stock quantity must have up to 11 integer digits and 3 decimal places")
-    val stockQuantity: BigDecimal? = null
+    // Added to the current central stock. Leave it out to change only the details.
+    @field:DecimalMin(value = "0", message = "Quantity to add must not be negative")
+    @field:Digits(integer = 11, fraction = 3, message = "Quantity to add must have up to 11 integer digits and 3 decimal places")
+    val quantityToAdd: BigDecimal = BigDecimal.ZERO
 )
 
 data class IngredientResponse(

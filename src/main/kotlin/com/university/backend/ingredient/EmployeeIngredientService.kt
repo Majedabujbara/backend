@@ -19,6 +19,13 @@ class EmployeeIngredientService(
     private val currentUserProvider: CurrentUserProvider
 ) {
 
+    // What the admin has available, so the employee can choose what to pull
+    @Transactional(readOnly = true)
+    fun getCentralIngredients(): List<CentralIngredientResponse> =
+        ingredientRepository.findAllByActiveTrueOrderByNameAsc().map {
+            CentralIngredientResponse(requireNotNull(it.id), it.name, it.baseUnit, it.stockQuantity)
+        }
+
     @Transactional(readOnly = true)
     fun getCafeteriaIngredients(cafeteriaId: Int): List<CafeteriaIngredientResponse> {
         requireOwnCafeteria(cafeteriaId)
