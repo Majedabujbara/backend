@@ -24,5 +24,11 @@ data class CreateItemRequest(
 
     // Leave it out for a ready-made item
     @field:Valid
-    val ingredients: List<RecipeIngredientRequest>? = null
+    val ingredients: List<RecipeIngredientRequest>? = null,
+
+    @field:Size(max = 500, message = "Image URL must be at most 500 characters")
+    val imageUrl: String? = null,
+
+    @field:Size(max = 500, message = "Description must be at most 500 characters")
+    val description: String? = null
 )

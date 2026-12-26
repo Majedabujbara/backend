@@ -10,7 +10,9 @@ data class ItemResponse(
     val price: BigDecimal,
     val active: Boolean,
     // Empty for a ready-made item
-    val ingredients: List<RecipeIngredientResponse>
+    val ingredients: List<RecipeIngredientResponse>,
+    val imageUrl: String?,
+    val description: String?
 ) {
     companion object {
         fun from(item: Item, recipe: List<ItemIngredient>): ItemResponse {
@@ -21,7 +23,9 @@ data class ItemResponse(
                 name = item.name,
                 price = item.price,
                 active = item.active,
-                ingredients = recipe.map(RecipeIngredientResponse::from)
+                ingredients = recipe.map(RecipeIngredientResponse::from),
+                imageUrl = item.imageUrl,
+                description = item.description
             )
         }
     }

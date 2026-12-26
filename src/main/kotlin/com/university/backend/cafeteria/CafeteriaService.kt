@@ -116,7 +116,9 @@ class CafeteriaService(
                 } else {
                     stock.quantity > 0
                 },
-                ingredients = ingredients
+                ingredients = ingredients,
+                imageUrl = item.imageUrl,
+                description = item.description
             )
         }
 

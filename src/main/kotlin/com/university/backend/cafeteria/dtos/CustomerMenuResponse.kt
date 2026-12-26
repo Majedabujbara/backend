@@ -15,7 +15,10 @@ data class CustomerMenuItem(
     val price: BigDecimal,
     val available: Boolean,
     // Empty for ready-made items
-    val ingredients: List<CustomerMenuIngredient>
+    val ingredients: List<CustomerMenuIngredient>,
+    // FAKE MERGE (test-branch): from PR #76 image/description
+    val imageUrl: String? = null,
+    val description: String? = null
 )
 
 data class CustomerMenuIngredient(

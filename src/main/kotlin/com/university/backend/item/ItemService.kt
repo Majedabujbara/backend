@@ -47,7 +47,9 @@ class ItemService(
         val item = Item(
             name = normalizedName,
             price = normalizedPrice,
-            active = true
+            active = true,
+            imageUrl = normalizeOptional(request.imageUrl),
+            description = normalizeOptional(request.description)
         )
 
         val savedItem = itemRepository.save(item)
@@ -69,6 +71,8 @@ class ItemService(
 
         item.name = normalizedName
         item.price = normalizedPrice
+        item.imageUrl = normalizeOptional(request.imageUrl)
+        item.description = normalizeOptional(request.description)
 
         // Left out = keep the recipe, [] = remove it
         request.ingredients?.let { itemRecipeService.replaceRecipe(item, it) }
@@ -103,6 +107,8 @@ class ItemService(
         }
         return trimmed
     }
+
+    private fun normalizeOptional(raw: String?): String? = raw?.trim()?.takeIf { it.isNotEmpty() }
 
     private fun normalizeAndValidatePrice(rawPrice: BigDecimal): BigDecimal {
         val scaledPrice = rawPrice.setScale(2, RoundingMode.HALF_UP)
