@@ -2,6 +2,7 @@ package com.university.backend.cafeteria
 
 import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
+import com.university.backend.cafeteria.dtos.CustomerMenuResponse
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -76,7 +77,7 @@ class CafeteriaController(
     // العميل يعرض منيو الكافيتريا المختارة (سيُستكمل إرجاع الأصناف المتوفرة quantity > 0 دون الكمية الدقيقة)
     @GetMapping("/api/customer/cafeterias/{cafeteriaId}/menu")
     @PreAuthorize("hasRole('CUSTOMER')")
-    fun getCustomerCafeteriaMenu(@PathVariable cafeteriaId: Int): Any {
+    fun getCustomerCafeteriaMenu(@PathVariable cafeteriaId: Int): CustomerMenuResponse {
         return cafeteriaService.getCustomerMenu(cafeteriaId)
     }
 }

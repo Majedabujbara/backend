@@ -3,6 +3,7 @@ package com.university.backend.stock
 import com.university.backend.cafeteria.Cafeteria
 import com.university.backend.cafeteria.CafeteriaRepository
 import com.university.backend.item.ItemRepository
+import com.university.backend.item.ItemService
 import com.university.backend.item.dto.ItemResponse
 import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
@@ -31,6 +32,7 @@ interface StockHistoryRecorder {
 class StockService(
     private val stockRepository: StockRepository,
     private val itemRepository: ItemRepository,
+    private val itemService: ItemService,
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
     private val stockHistoryRecorder: StockHistoryRecorder
@@ -52,9 +54,7 @@ class StockService(
 
         val alreadyStocked = stockRepository.findItemIdsByCafeteriaId(cafeteriaId).toSet()
 
-        return itemRepository.findAllByActiveTrueOrderByItemIdAsc()
-            .filter { it.itemId !in alreadyStocked }
-            .map { ItemResponse.from(it) }
+        return itemService.getAllActiveItems().filter { it.itemId !in alreadyStocked }
     }
 
     @Transactional

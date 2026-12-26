@@ -17,7 +17,12 @@ class StockRestorationService(
     @Transactional
     fun restoreOrderStock(order: Order) {
 
-        order.items.forEach { orderItem ->
+        // Recipe-based lines never took finished stock. Same lock order as OrderStockService.
+        val finishedItems = order.items
+            .filter { !it.recipeBased }
+            .sortedBy { it.stock?.item?.itemId ?: 0 }
+
+        finishedItems.forEach { orderItem ->
 
             // 1. Check quantity first
             if (orderItem.quantity <= 0) {
