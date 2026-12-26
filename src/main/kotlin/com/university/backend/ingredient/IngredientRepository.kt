@@ -14,6 +14,13 @@ interface IngredientRepository : JpaRepository<Ingredient, Int> {
 
     fun findFirstByNameIgnoreCase(name: String): Ingredient?
 
+    // Requests using the same name, in any letter case, wait for each other until the transaction ends
+    @Query(
+        value = "SELECT 1 FROM pg_advisory_xact_lock(hashtext('ingredient:' || lower(:name)))",
+        nativeQuery = true
+    )
+    fun lockName(@Param("name") name: String): Int
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Ingredient i WHERE i.id = :ingredientId")
     fun findByIdForUpdate(@Param("ingredientId") ingredientId: Int): Ingredient?

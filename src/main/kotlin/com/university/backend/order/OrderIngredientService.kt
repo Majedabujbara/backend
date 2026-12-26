@@ -59,10 +59,13 @@ class OrderIngredientService(
     }
 
     // Gives back what the order's saved deductions took, never what the recipe says today.
-    // No history row is added for a cancellation.
+    // Each restored ingredient writes an ORDER_CANCEL_RESTORE movement in this same
+    // transaction, so a failed cancellation writes nothing. Only ORDER_DEDUCTION
+    // rows are restored (restore rows themselves are never re-restored).
     @Transactional(propagation = Propagation.MANDATORY)
     fun restore(order: Order) {
         val deductions = movementRepository.findAllByOrder_Id(requireNotNull(order.id) { "Order ID is missing" })
+            .filter { it.movementType == IngredientMovementType.ORDER_DEDUCTION }
         if (deductions.isEmpty()) return
 
         val balances = lockBalances(order, deductions.map { requireNotNull(it.ingredient.id) })
@@ -70,9 +73,14 @@ class OrderIngredientService(
         for (deduction in deductions) {
             val balance = balances[deduction.ingredient.id]
                 ?: throw IllegalStateException("No cafeteria balance for ingredient ${deduction.ingredient.id}")
+            val previousQuantity = balance.quantity
             balance.quantity += deduction.unit.convertTo(
                 deduction.previousQuantity - deduction.newQuantity,
                 balance.ingredient.baseUnit
+            )
+            movementService.record(
+                IngredientMovementType.ORDER_CANCEL_RESTORE, balance.ingredient, order.cafeteria,
+                previousQuantity, balance.quantity, requireNotNull(order.customer.id), order
             )
         }
     }

@@ -52,7 +52,7 @@ class OrderService(
             }
 
         val cafeteria = cafeteriaRepository
-            .findByCafeteriaIdAndDeletedAtIsNull(request.cafeteriaId)
+            .findActiveByIdForOrder(request.cafeteriaId)
             .orElseThrow {
                 ResponseStatusException(
                     HttpStatus.NOT_FOUND,

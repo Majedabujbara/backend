@@ -34,10 +34,10 @@ class AdminIngredientService(
 
         val ingredient = ingredientRepository.save(Ingredient().apply {
             this.name = name
-            this.unitPrice = request.unitPrice
+            this.buyPrice = request.buyPrice
             this.baseUnit = request.baseUnit
         })
-        setCentralStock(ingredient, request.stockQuantity)
+        addToCentralStock(ingredient, request.stockQuantity)
         return IngredientResponse.from(ingredient)
     }
 
@@ -56,9 +56,9 @@ class AdminIngredientService(
         }
 
         ingredient.name = name
-        ingredient.unitPrice = request.unitPrice
+        ingredient.buyPrice = request.buyPrice
         ingredient.baseUnit = request.baseUnit
-        request.stockQuantity?.let { setCentralStock(ingredient, it) }
+        addToCentralStock(ingredient, request.quantityToAdd)
         return IngredientResponse.from(ingredient)
     }
 
@@ -86,10 +86,12 @@ class AdminIngredientService(
         return IngredientResponse.from(ingredient)
     }
 
-    private fun setCentralStock(ingredient: Ingredient, newQuantity: BigDecimal) {
-        val previous = ingredient.stockQuantity
-        if (newQuantity.compareTo(previous) == 0) return
+    // The admin can only add. The central stock goes down only when a cafeteria takes from it.
+    private fun addToCentralStock(ingredient: Ingredient, quantityToAdd: BigDecimal) {
+        if (quantityToAdd.signum() == 0) return
 
+        val previous = ingredient.stockQuantity
+        val newQuantity = previous + quantityToAdd
         ingredient.stockQuantity = newQuantity
         movementService.record(
             IngredientMovementType.CENTRAL_ADJUSTMENT, ingredient, null, previous, newQuantity, currentUserProvider.userId
@@ -102,6 +104,7 @@ class AdminIngredientService(
 
     // Names stay unique even for deleted ingredients, as in the database
     private fun requireNameIsFree(name: String, ownId: Int?) {
+        ingredientRepository.lockName(name)
         val existing = ingredientRepository.findFirstByNameIgnoreCase(name) ?: return
         if (existing.id == ownId) return
         throw ResponseStatusException(

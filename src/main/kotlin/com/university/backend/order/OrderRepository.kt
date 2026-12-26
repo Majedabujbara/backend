@@ -23,6 +23,18 @@ interface OrderRepository : JpaRepository<Order, Long> {
         @Param("status") status: OrderStatus?
     ): List<Order>
 
+    fun countByCafeteria_CafeteriaIdAndStatus(cafeteriaId: Int, status: OrderStatus): Long
+
+    @Query("""
+        SELECT o FROM Order o
+        WHERE o.cafeteria.cafeteriaId = :cafeteriaId
+          AND o.status = :status
+    """)
+    fun findAllByCafeteriaIdAndStatus(
+        @Param("cafeteriaId") cafeteriaId: Int,
+        @Param("status") status: OrderStatus
+    ): List<Order>
+
     @Query("""
         SELECT o FROM Order o
         JOIN FETCH o.cafeteria c

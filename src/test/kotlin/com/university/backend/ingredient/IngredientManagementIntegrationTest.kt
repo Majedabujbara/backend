@@ -82,7 +82,7 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         val rows = jdbc.queryForList("SELECT * FROM ingredient_stock_updates WHERE ingredient_id = $beef AND movement_type LIKE 'TRANSFER%' ORDER BY 1")
         assertEquals(listOf("TRANSFER_OUT", "TRANSFER_IN"), rows.map { it["movement_type"] })
         assertEquals(listOf(null, cafe), rows.map { it["cafeteria_id"] })
-        assertEquals(listOf(employee.userId, employee.userId), rows.map { it["employee_id"] })
+        assertEquals(listOf(employee.userId, employee.userId), rows.map { it["performed_by_user_id"] })
     }
 
     @Test
@@ -108,6 +108,19 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         for (user in listOf(admin, customer)) send(GET, url, user).andExpect(status().isForbidden)
         send(GET, "/api/admin/ingredients", employee).andExpect(status().isForbidden)
         assertAmount("1", local(beef))
+    }
+
+    @Test
+    fun `employees see the active central ingredients, without the price`() {
+        val beef = ingredient("Beef", "KG", "10")
+        val hidden = ingredient("Hidden", "KG", "1")
+        send(DELETE, "/api/admin/ingredients/$hidden", admin).andExpect(status().isNoContent)
+
+        send(GET, "/api/employee/ingredients", employee).andExpect(status().isOk)
+            .andExpect(jsonPath("$[?(@.ingredientId == $beef)].stockQuantity").value(hasItem(10.0)))
+            .andExpect(jsonPath("$[?(@.ingredientId == $hidden)]").isEmpty)
+            .andExpect(jsonPath("$[?(@.buyPrice)]").isEmpty)
+        for (user in listOf(admin, customer)) send(GET, "/api/employee/ingredients", user).andExpect(status().isForbidden)
     }
 
     @Test
@@ -160,12 +173,14 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         send(POST, "/api/orders/$orderId/cancel", customer).andExpect(status().isOk)
 
         send(GET, "/api/employee/cafeterias/$cafe/ingredients/history", employee).andExpect(status().isOk)
-            .andExpect(jsonPath("$", hasSize<Any>(2))) // transfer + order; cancelling adds no row
-            .andExpect(jsonPath("$[0].movementType").value("ORDER_DEDUCTION")).andExpect(jsonPath("$[0].orderId").value(orderId))
-            .andExpect(jsonPath("$[0].changedQuantity").value(-0.4)).andExpect(jsonPath("$[0].performedByUserId").value(customer.userId))
-            .andExpect(jsonPath("$[1].movementType").value("TRANSFER_IN"))
+            .andExpect(jsonPath("$", hasSize<Any>(3))) // transfer in + order deduction + cancel restore
+            .andExpect(jsonPath("$[0].movementType").value("ORDER_CANCEL_RESTORE")).andExpect(jsonPath("$[0].orderId").value(orderId))
+            .andExpect(jsonPath("$[0].changedQuantity").value(0.4)).andExpect(jsonPath("$[0].performedByUserId").value(customer.userId))
+            .andExpect(jsonPath("$[1].movementType").value("ORDER_DEDUCTION")).andExpect(jsonPath("$[1].orderId").value(orderId))
+            .andExpect(jsonPath("$[1].changedQuantity").value(-0.4)).andExpect(jsonPath("$[1].performedByUserId").value(customer.userId))
+            .andExpect(jsonPath("$[2].movementType").value("TRANSFER_IN"))
         send(GET, "/api/admin/ingredients/history", admin).andExpect(status().isOk)
-            .andExpect(jsonPath("$[?(@.ingredientId == $beef)]", hasSize<Any>(6)))
+            .andExpect(jsonPath("$[?(@.ingredientId == $beef)]", hasSize<Any>(7)))
         assertAmount("2", local(beef))
     }
 
@@ -176,11 +191,11 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         val salt = ingredient("Salt", "KG", "0")
         val url = "/api/admin/ingredients/$salt"
         // No recipe or movement yet, so the unit can still change
-        send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"G"}""").andExpect(status().isOk)
+        send(PUT, url, admin, """{"name":"Sea salt $tag","buyPrice":2.5,"baseUnit":"G"}""").andExpect(status().isOk)
             .andExpect(jsonPath("$.name").value("Sea salt $tag")).andExpect(jsonPath("$.baseUnit").value("G"))
-        send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"G","stockQuantity":50}""").andExpect(status().isOk)
+        send(PUT, url, admin, """{"name":"Sea salt $tag","buyPrice":2.5,"baseUnit":"G","quantityToAdd":50}""").andExpect(status().isOk)
         assertEquals(1, movements(salt))
-        send(PUT, url, admin, """{"name":"Sea salt $tag","unitPrice":2.5,"baseUnit":"KG"}""").andExpect(status().isConflict)
+        send(PUT, url, admin, """{"name":"Sea salt $tag","buyPrice":2.5,"baseUnit":"KG"}""").andExpect(status().isConflict)
 
         send(DELETE, url, admin).andExpect(status().isNoContent)
         send(GET, "/api/admin/ingredients", admin).andExpect(jsonPath("$[*].ingredientId", not(hasItem(salt))))
@@ -190,11 +205,47 @@ class IngredientManagementIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `updating an ingredient adds to the central stock and never lowers it`() {
+        val beef = ingredient("Beef", "KG", "10")
+        fun update(field: String) = send(
+            PUT, "/api/admin/ingredients/$beef", admin, """{"name":"Beef $tag","buyPrice":2,"baseUnit":"KG"$field}"""
+        )
+
+        update(""","quantityToAdd":5""").andExpect(status().isOk).andExpect(jsonPath("$.stockQuantity").value(15.0))
+        update(""","quantityToAdd":-3""").andExpect(status().isBadRequest)
+        update("").andExpect(status().isOk)
+        update(""","quantityToAdd":0""").andExpect(status().isOk)
+        // The old field is ignored, so a form that still sends it cannot change the stock
+        update(""","stockQuantity":1""").andExpect(status().isOk)
+        assertAmount("15", central(beef))
+        assertEquals(2, movements(beef)) // the starting stock and the 5 KG
+    }
+
+    @Test
+    fun `adding stock during transfers loses nothing`() {
+        val beef = ingredient("Beef", "KG", "10")
+        val results = race(12) { i ->
+            if (i % 2 == 0) pull(beef, "1")
+            else send(PUT, "/api/admin/ingredients/$beef", admin, """{"name":"Beef $tag","buyPrice":2,"baseUnit":"KG","quantityToAdd":2}""")
+        }
+        assertEquals(12, results.count { it == 200 })
+        assertAmount("16", central(beef)); assertAmount("6", local(beef)) // 10 + 6*2 - 6*1
+    }
+
+    @Test
+    fun `the same name in different letter case is created only once`() {
+        repeat(6) { round ->
+            val results = race(6) { i -> create(if (i % 2 == 0) "Salt$round" else "SALT$round", "KG", "0") }
+            assertEquals(1, results.count { it == 201 }); assertEquals(5, results.count { it == 409 })
+        }
+    }
+
+    @Test
     fun `invalid ingredients are rejected`() {
         create("Bad", "KG", "-1").andExpect(status().isBadRequest)
         create("Bad", "SPOON", "1").andExpect(status().isBadRequest)
-        send(POST, "/api/admin/ingredients", admin, """{"name":" ","unitPrice":1,"baseUnit":"KG"}""").andExpect(status().isBadRequest)
-        send(PUT, "/api/admin/ingredients/999999", admin, """{"name":"X $tag","unitPrice":1,"baseUnit":"KG"}""").andExpect(status().isNotFound)
+        send(POST, "/api/admin/ingredients", admin, """{"name":" ","buyPrice":1,"baseUnit":"KG"}""").andExpect(status().isBadRequest)
+        send(PUT, "/api/admin/ingredients/999999", admin, """{"name":"X $tag","buyPrice":1,"baseUnit":"KG"}""").andExpect(status().isNotFound)
         assertEquals(0, count("ingredients WHERE name LIKE '%$tag'"))
     }
 
@@ -277,7 +328,7 @@ class IngredientManagementIntegrationTest @Autowired constructor(
         .response.contentAsString.let { Regex("\"$field\":(\\d+)").find(it)!!.groupValues[1].toInt() }
 
     private fun create(name: String, unit: String, stock: String) =
-        send(POST, "/api/admin/ingredients", admin, """{"name":"$name $tag","unitPrice":1,"baseUnit":"$unit","stockQuantity":$stock}""")
+        send(POST, "/api/admin/ingredients", admin, """{"name":"$name $tag","buyPrice":1,"baseUnit":"$unit","stockQuantity":$stock}""")
 
     private fun ingredient(name: String, unit: String, stock: String) = id(create(name, unit, stock), "ingredientId")
 

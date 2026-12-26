@@ -19,7 +19,7 @@ class IngredientStockUpdate {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(
-        name = "employee_id",
+        name = "performed_by_user_id",
         nullable = false,
         updatable = false,
         foreignKey = ForeignKey(name = "fk_ingredient_stock_updates_employee")

@@ -10,10 +10,14 @@ import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.ingredient.CafeteriaIngredientRepository
 import com.university.backend.ingredient.ItemIngredientRepository
+import com.university.backend.order.OrderCancellationService
+import com.university.backend.order.OrderRepository
+import com.university.backend.order.OrderStatus
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
 import com.university.backend.session.SessionRepository
 import com.university.backend.stock.StockRepository
+import org.springframework.context.annotation.Lazy
 import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
@@ -30,7 +34,9 @@ class CafeteriaService(
     private val sessionRepository: SessionRepository,
     private val stockRepository: StockRepository,
     private val itemIngredientRepository: ItemIngredientRepository,
-    private val cafeteriaIngredientRepository: CafeteriaIngredientRepository
+    private val cafeteriaIngredientRepository: CafeteriaIngredientRepository,
+    private val orderRepository: OrderRepository,
+    @Lazy private val orderCancellationService: OrderCancellationService
 ) {
 
     @Transactional(readOnly = true)
@@ -151,10 +157,27 @@ class CafeteriaService(
 
     @Transactional
     fun deleteCafeteria(id: Int) {
-        val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(id).orElseThrow {
+        val cafeteria = cafeteriaRepository.findActiveByIdForDelete(id).orElseThrow {
             CafeteriaNotFoundException("Cafeteria with ID $id not found")
         }
 
+        // 1. ACCEPTED orders block deletion; PENDING orders are auto-cancelled
+        // in this same transaction (the cafeteria WRITE lock above blocks new orders).
+        val accepted = orderRepository.countByCafeteria_CafeteriaIdAndStatus(id, OrderStatus.ACCEPTED)
+        if (accepted > 0) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria cannot be deleted because it has $accepted accepted orders"
+            )
+        }
+        val pendingOrders = orderRepository.findAllByCafeteriaIdAndStatus(id, OrderStatus.PENDING)
+        for (order in pendingOrders) {
+            order.id?.let { orderId ->
+                orderCancellationService.cancelOrder(orderId)
+            }
+        }
+
+        // 2. Deactivate assigned non-admin employees and delete sessions
         val now = LocalDateTime.now()
         val assignedEmployees = personRepository.findAllActiveByCafeteriaId(id)
 

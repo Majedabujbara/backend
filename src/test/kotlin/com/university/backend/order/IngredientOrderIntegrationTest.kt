@@ -167,7 +167,8 @@ class IngredientOrderIntegrationTest @Autowired constructor(
         assertUntouched()
         assertEquals(0, jdbc.queryForObject("SELECT sum(quantity) FROM stock WHERE item_id IN ($burger, $sandwich)", Int::class.java))
         assertEquals(2, movements("ORDER_DEDUCTION"))
-        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM ingredient_stock_updates WHERE order_id = $id", Int::class.java)) // cancel added none
+        assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM ingredient_stock_updates WHERE order_id = $id", Int::class.java)) // 2 deductions + 2 cancel restores, none from the 9 rejected cancels
+        assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM ingredient_stock_updates WHERE order_id = $id AND movement_type = 'ORDER_CANCEL_RESTORE'", Int::class.java))
         cancel(id).andExpect(status().isConflict)
     }
 
@@ -276,7 +277,7 @@ class IngredientOrderIntegrationTest @Autowired constructor(
     }
 
     private fun ingredient(name: String, unit: String, quantity: String): Int {
-        val id = insert("INSERT INTO ingredients (name, unit_price, base_unit) VALUES (?, 1, ?) RETURNING ingredient_id", name, unit).toInt()
+        val id = insert("INSERT INTO ingredients (name, buy_price, base_unit) VALUES (?, 1, ?) RETURNING ingredient_id", name, unit).toInt()
         jdbc.update("INSERT INTO cafeteria_ingredients (cafeteria_id, ingredient_id, quantity) VALUES (?, ?, ?)", cafeteriaId, id, BigDecimal(quantity))
         return id
     }

@@ -14,6 +14,14 @@ data class PullIngredientStockRequest(
     val quantity: BigDecimal
 )
 
+/** An active central ingredient that an employee can pull from. */
+data class CentralIngredientResponse(
+    val ingredientId: Int,
+    val name: String,
+    val baseUnit: IngredientUnit,
+    val stockQuantity: BigDecimal
+)
+
 data class CafeteriaIngredientResponse(
     val cafeteriaIngredientId: Int?,
     val cafeteriaId: Int,
