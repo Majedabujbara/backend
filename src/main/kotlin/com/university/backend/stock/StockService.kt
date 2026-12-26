@@ -9,6 +9,7 @@ import com.university.backend.person.Person
 import com.university.backend.person.PersonRepository
 import com.university.backend.stock.dtos.AddStockRequest
 import com.university.backend.stock.dtos.ReplenishStockRequest
+import com.university.backend.stock.dtos.SetMenuVisibilityRequest
 import com.university.backend.stock.dtos.StockResponse
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.context.SecurityContextHolder
@@ -88,6 +89,7 @@ class StockService(
                 this.item = item
                 this.quantity = initialQuantity
                 this.active = true
+                this.visibleOnMenu = false
             }
         )
 
@@ -163,6 +165,30 @@ class StockService(
         return saved.toResponse(cafeteriaId)
     }
 
+    @Transactional
+    fun setMenuVisibility(stockId: Int, request: SetMenuVisibilityRequest): StockResponse {
+        val (_, cafeteria) = getAuthenticatedEmployeeAndCafeteria()
+        val cafeteriaId = cafeteria.cafeteriaId
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
+
+        val visible = request.visibleOnMenu
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "visibleOnMenu is required")
+
+        val stock = stockRepository.findByIdForUpdate(stockId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Stock record not found")
+
+        if (stock.cafeteria?.cafeteriaId != cafeteriaId) {
+            throw ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot modify another cafeteria's stock")
+        }
+        if (!stock.active) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "This stock record is no longer available")
+        }
+
+        stock.visibleOnMenu = visible
+        val saved = stockRepository.save(stock)
+        return saved.toResponse(cafeteriaId)
+    }
+
     private fun getAuthenticatedEmployeeAndCafeteria(): Pair<Person, Cafeteria> {
         val auth = SecurityContextHolder.getContext().authentication
         val email = auth?.name
@@ -201,7 +227,8 @@ class StockService(
             itemPrice = itemEntity.price,
             itemActiveInCatalog = itemEntity.active,
             quantity = this.quantity,
-            stockActive = this.active
+            stockActive = this.active,
+            visibleOnMenu = this.visibleOnMenu
         )
     }
 }

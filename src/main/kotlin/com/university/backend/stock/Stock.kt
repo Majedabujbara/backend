@@ -37,5 +37,8 @@ import jakarta.persistence.*
      var quantity: Int = 0,
 
     @Column(name = "active", nullable = false)
-     var active: Boolean = true
+     var active: Boolean = true,
+
+    @Column(name = "visible_on_menu", nullable = false)
+     var visibleOnMenu: Boolean = true
 )

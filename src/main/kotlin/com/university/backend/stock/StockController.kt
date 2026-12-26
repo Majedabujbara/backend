@@ -3,6 +3,7 @@ package com.university.backend.stock
 import com.university.backend.item.dto.ItemResponse
 import com.university.backend.stock.dtos.AddStockRequest
 import com.university.backend.stock.dtos.ReplenishStockRequest
+import com.university.backend.stock.dtos.SetMenuVisibilityRequest
 import com.university.backend.stock.dtos.StockResponse
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -45,4 +47,11 @@ class StockController(
         @Valid @RequestBody request: ReplenishStockRequest
     ): ResponseEntity<StockResponse> =
         ResponseEntity.ok(stockService.replenishMyStock(stockId, request))
+
+    @PatchMapping("/{stockId}/visibility")
+    fun setMenuVisibility(
+        @PathVariable stockId: Int,
+        @RequestBody request: SetMenuVisibilityRequest
+    ): ResponseEntity<StockResponse> =
+        ResponseEntity.ok(stockService.setMenuVisibility(stockId, request))
 }

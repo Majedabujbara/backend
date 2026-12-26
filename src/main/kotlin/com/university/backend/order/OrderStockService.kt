@@ -55,6 +55,13 @@ class OrderStockService(
                 )
             }
 
+            if (!stock.visibleOnMenu) {
+                throw ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Item $itemId is not offered by this cafeteria"
+                )
+            }
+
             if (stock.quantity < quantity) {
                 throw InsufficientStockException(stock.item?.name)
             }

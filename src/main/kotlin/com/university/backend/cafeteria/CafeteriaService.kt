@@ -88,7 +88,7 @@ class CafeteriaService(
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
             .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
 
-        val stocks = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
+        val stocks = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrueAndVisibleOnMenuTrue(cafeteriaId)
         val recipes = itemIngredientRepository
             .findRecipes(stocks.mapNotNull { it.item?.itemId })
             .groupBy { it.id.itemId }

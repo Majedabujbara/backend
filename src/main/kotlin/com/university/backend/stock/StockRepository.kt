@@ -10,16 +10,19 @@ interface StockRepository : JpaRepository<Stock, Int> {
 
     fun findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId: Int): List<Stock>
 
+    fun findAllByCafeteriaCafeteriaIdAndActiveTrueAndVisibleOnMenuTrue(cafeteriaId: Int): List<Stock>
+
     fun existsByCafeteriaCafeteriaIdAndItemItemId(cafeteriaId: Int, itemId: Int): Boolean
 
     @Query("SELECT s.item.itemId FROM Stock s WHERE s.cafeteria.cafeteriaId = :cafeteriaId AND s.active = true")
     fun findItemIdsByCafeteriaId(@Param("cafeteriaId") cafeteriaId: Int): List<Int>
 
-    // A stock row is what puts an item on a cafeteria's menu, including recipe-based items
+    // A visible stock row is what puts an item on a cafeteria's menu, including recipe-based items
     @Query("""
         SELECT s FROM Stock s JOIN FETCH s.item i
         WHERE s.cafeteria.cafeteriaId = :cafeteriaId
           AND i.itemId IN :itemIds AND i.active = true AND s.active = true
+          AND s.visibleOnMenu = true
     """)
     fun findOfferedItems(
         @Param("cafeteriaId") cafeteriaId: Int,

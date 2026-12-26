@@ -10,5 +10,6 @@ data class StockResponse(
     val itemPrice: BigDecimal,
     val itemActiveInCatalog: Boolean,
     val quantity: Int,
-    val stockActive: Boolean
+    val stockActive: Boolean,
+    val visibleOnMenu: Boolean
 )
