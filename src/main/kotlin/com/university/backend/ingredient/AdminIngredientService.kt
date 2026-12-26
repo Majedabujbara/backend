@@ -34,7 +34,7 @@ class AdminIngredientService(
 
         val ingredient = ingredientRepository.save(Ingredient().apply {
             this.name = name
-            this.unitPrice = request.unitPrice
+            this.buyPrice = request.buyPrice
             this.baseUnit = request.baseUnit
         })
         addToCentralStock(ingredient, request.stockQuantity)
@@ -56,7 +56,7 @@ class AdminIngredientService(
         }
 
         ingredient.name = name
-        ingredient.unitPrice = request.unitPrice
+        ingredient.buyPrice = request.buyPrice
         ingredient.baseUnit = request.baseUnit
         addToCentralStock(ingredient, request.quantityToAdd)
         return IngredientResponse.from(ingredient)

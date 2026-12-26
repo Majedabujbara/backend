@@ -38,6 +38,18 @@ class EmployeeIngredientService(
         return movementService.getCafeteriaHistory(cafeteriaId)
     }
 
+    @Transactional(readOnly = true)
+    fun getFilteredHistory(
+        cafeteriaId: Int,
+        ingredientId: Int?,
+        movementType: IngredientMovementType?,
+        from: LocalDateTime?,
+        to: LocalDateTime?
+    ): List<IngredientMovementResponse> {
+        requireOwnCafeteria(cafeteriaId)
+        return movementService.getFilteredHistory(cafeteriaId, ingredientId, movementType, from, to)
+    }
+
     // One transaction: both balances and both movements are saved, or nothing is
     @Transactional
     fun pullIngredientFromAdmin(cafeteriaId: Int, request: PullIngredientStockRequest): PullIngredientStockResponse {

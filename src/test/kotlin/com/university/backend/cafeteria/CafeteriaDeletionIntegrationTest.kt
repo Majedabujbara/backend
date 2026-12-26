@@ -21,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
-/** A cafeteria can be deleted only when all its orders are COMPLETED or CANCELLED. */
+/** Hybrid policy: ACCEPTED orders block deletion (409); PENDING orders are auto-cancelled with stock restored, then the cafeteria is deleted. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class CafeteriaDeletionIntegrationTest @Autowired constructor(
@@ -56,20 +56,30 @@ class CafeteriaDeletionIntegrationTest @Autowired constructor(
     }
 
     @Test
-    fun `pending and accepted orders block the delete and nothing changes`() {
+    fun `accepted orders block the delete and nothing changes`() {
+        assertEquals(201, order().first)
+        val id = insert("SELECT order_id FROM orders WHERE cafeteria_id = $cafe")
+        jdbc.update("UPDATE orders SET status = 'ACCEPTED' WHERE order_id = $id")
+
+        val (code, body) = delete()
+        assertEquals(409, code)
+        assertEquals(true, body.contains("1 accepted"), body)
+        assertEquals("ACCEPTED", text("SELECT status FROM orders WHERE order_id = $id"))
+        assertEquals(8, insert("SELECT quantity FROM stock WHERE cafeteria_id = $cafe"))
+        assertEquals(1, insert("SELECT count(*) FROM people WHERE cafeteria_id = $cafe AND deleted_at IS NULL"))
+        assertEquals(false, isDeleted())
+    }
+
+    @Test
+    fun `pending orders are auto-cancelled with stock restored when the cafeteria is deleted`() {
         assertEquals(201, order().first)
         val id = insert("SELECT order_id FROM orders WHERE cafeteria_id = $cafe")
 
-        for ((status, counts) in listOf("PENDING" to "1 pending, 0 accepted", "ACCEPTED" to "0 pending, 1 accepted")) {
-            jdbc.update("UPDATE orders SET status = '$status' WHERE order_id = $id")
-            val (code, body) = delete()
-            assertEquals(409, code)
-            assertEquals(true, body.contains(counts), body)
-            assertEquals(status, text("SELECT status FROM orders WHERE order_id = $id"))
-            assertEquals(8, insert("SELECT quantity FROM stock WHERE cafeteria_id = $cafe"))
-            assertEquals(1, insert("SELECT count(*) FROM people WHERE cafeteria_id = $cafe AND deleted_at IS NULL"))
-            assertEquals(false, isDeleted())
-        }
+        assertEquals(204, delete().first)
+        assertEquals("CANCELLED", text("SELECT status FROM orders WHERE order_id = $id"))
+        assertEquals(10, insert("SELECT quantity FROM stock WHERE cafeteria_id = $cafe"))
+        assertEquals(0, insert("SELECT count(*) FROM people WHERE cafeteria_id = $cafe AND deleted_at IS NULL"))
+        assertEquals(true, isDeleted())
     }
 
     @Test
@@ -99,7 +109,7 @@ class CafeteriaDeletionIntegrationTest @Autowired constructor(
     }
 
     @Test
-    fun `a delete waits for an order that is being created and then refuses`() {
+    fun `a delete waits for an order that is being created then auto-cancels it`() {
         lateinit var result: CompletableFuture<Pair<Int, String>>
         transaction.executeWithoutResult {
             jdbc.queryForList("SELECT 1 FROM cafeterias WHERE cafeteria_id = $cafe FOR SHARE") // what createOrder does
@@ -107,8 +117,9 @@ class CafeteriaDeletionIntegrationTest @Autowired constructor(
             Thread.sleep(1000)
             jdbc.update("INSERT INTO orders (customer_id, cafeteria_id, status, total_price, created_at, updated_at) VALUES (${customer.userId}, $cafe, 'PENDING', 2, now(), now())")
         }
-        assertEquals(409, result.get(20, TimeUnit.SECONDS).first)
-        assertEquals(false, isDeleted())
+        assertEquals(204, result.get(20, TimeUnit.SECONDS).first)
+        assertEquals(true, isDeleted())
+        assertEquals("CANCELLED", text("SELECT status FROM orders WHERE cafeteria_id = $cafe"))
     }
 
     private fun order() = send(POST, "/api/customer/orders", customer, """{"cafeteriaId":$cafe,"items":[{"itemId":$item,"quantity":2}]}""")

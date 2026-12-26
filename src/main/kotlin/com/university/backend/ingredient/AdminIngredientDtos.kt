@@ -12,9 +12,9 @@ data class CreateIngredientRequest(
     @field:Size(max = 120, message = "Ingredient name must not exceed 120 characters")
     val name: String,
 
-    @field:DecimalMin(value = "0", message = "Unit price must not be negative")
-    @field:Digits(integer = 8, fraction = 2, message = "Unit price must have up to 8 integer digits and 2 decimal places")
-    val unitPrice: BigDecimal,
+    @field:DecimalMin(value = "0", message = "Buy price must not be negative")
+    @field:Digits(integer = 8, fraction = 2, message = "Buy price must have up to 8 integer digits and 2 decimal places")
+    val buyPrice: BigDecimal,
 
     val baseUnit: IngredientUnit,
 
@@ -28,9 +28,9 @@ data class UpdateIngredientRequest(
     @field:Size(max = 120, message = "Ingredient name must not exceed 120 characters")
     val name: String,
 
-    @field:DecimalMin(value = "0", message = "Unit price must not be negative")
-    @field:Digits(integer = 8, fraction = 2, message = "Unit price must have up to 8 integer digits and 2 decimal places")
-    val unitPrice: BigDecimal,
+    @field:DecimalMin(value = "0", message = "Buy price must not be negative")
+    @field:Digits(integer = 8, fraction = 2, message = "Buy price must have up to 8 integer digits and 2 decimal places")
+    val buyPrice: BigDecimal,
 
     val baseUnit: IngredientUnit,
 
@@ -43,7 +43,7 @@ data class UpdateIngredientRequest(
 data class IngredientResponse(
     val ingredientId: Int,
     val name: String,
-    val unitPrice: BigDecimal,
+    val buyPrice: BigDecimal,
     val baseUnit: IngredientUnit,
     val stockQuantity: BigDecimal,
     val active: Boolean,
@@ -53,7 +53,7 @@ data class IngredientResponse(
         fun from(ingredient: Ingredient) = IngredientResponse(
             ingredientId = requireNotNull(ingredient.id),
             name = ingredient.name,
-            unitPrice = ingredient.unitPrice,
+            buyPrice = ingredient.buyPrice,
             baseUnit = ingredient.baseUnit,
             stockQuantity = ingredient.stockQuantity,
             active = ingredient.active,

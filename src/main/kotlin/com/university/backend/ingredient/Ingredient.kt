@@ -19,8 +19,8 @@ class Ingredient {
     @Column(name = "name", nullable = false, length = 120)
     var name: String = ""
 
-    @Column(name = "unit_price", nullable = false, precision = 10, scale = 2)
-    var unitPrice: BigDecimal = BigDecimal.ZERO
+    @Column(name = "buy_price", nullable = false, precision = 10, scale = 2)
+    var buyPrice: BigDecimal = BigDecimal.ZERO
 
     @Enumerated(EnumType.STRING)
     @Column(name = "base_unit", nullable = false, length = 16)
