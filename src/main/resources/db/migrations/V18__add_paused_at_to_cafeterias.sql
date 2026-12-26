@@ -1,0 +1,1 @@
+ALTER TABLE cafeterias ADD COLUMN paused_at TIMESTAMP;

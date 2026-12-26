@@ -165,6 +165,12 @@ class EmployeeOrderService(
         val authenticatedCafeteriaId = cafeteria.cafeteriaId
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found")
 
+        // READ lock on the cafeteria row first (before the order WRITE lock):
+        // a concurrent last-employee delete takes it WRITE and must either
+        // wait for this accept or block it, never miss the new ACCEPTED order.
+        cafeteriaRepository.findActiveByIdForOrder(authenticatedCafeteriaId)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Cafeteria not found") }
+
         val order = orderRepository.findByIdForUpdate(orderId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found with id: $orderId")
 

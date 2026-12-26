@@ -1,0 +1,29 @@
+meta {
+  name: Resume Cafeteria (accept orders again)
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/admin/cafeterias/{{cafeteriaId}}/resume
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("pausedAt is cleared", function() {
+    expect(res.body.pausedAt).to.equal(null);
+  });
+}

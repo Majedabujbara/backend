@@ -225,6 +225,9 @@ Execution order mirrors Sprint 6 Task 09 (Definition of Done) — run after sect
 | Order | Cancel twice | 409 |
 | Menu | Recipe item with a missing required ingredient | `available=false` |
 | Cafeteria delete | Pending orders present | Orders auto-cancelled, stock restored, cafeteria soft-deleted (204); ACCEPTED orders present → 409, nothing changes |
+| Cafeteria pause (V18) | Order while paused / pause+resume | `POST .../pause` sets `pausedAt` (idempotent, WRITE lock); new order at paused cafeteria → 409; existing orders unaffected; `POST .../resume` clears it and ordering works again; delete while paused follows the hybrid policy above |
+| Delete customer | Customer has ACCEPTED orders / only PENDING | ACCEPTED → 409, nothing changes (complete payment first); PENDING only → auto-cancelled with stock restored, then customer soft-deleted (204) |
+| Delete employee | Last employee + ACCEPTED orders in cafeteria | → 409 (assign another employee or complete the accepted orders first); non-last employee, or last employee with only PENDING → 204 (accepted orders are cafeteria-scoped and remain completable by the remaining/new employee) |
 
 ### Known gaps discovered on test-branch (edit before real merges)
 

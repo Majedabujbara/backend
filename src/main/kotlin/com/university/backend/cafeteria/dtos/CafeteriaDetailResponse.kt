@@ -15,5 +15,6 @@ data class CafeteriaDetailResponse(
     val name: String,
     val phone: String,
     val createdAt: LocalDateTime,
-    val employees: List<CafeteriaEmployeeSummary>
+    val employees: List<CafeteriaEmployeeSummary>,
+    val pausedAt: LocalDateTime? = null
 )

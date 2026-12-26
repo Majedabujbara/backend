@@ -1,0 +1,37 @@
+meta {
+  name: Create Order At Paused Cafeteria (expect 409)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/customer/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+body:json {
+  {
+    "cafeteriaId": {{cafeteriaId}},
+    "items": [
+      { "itemId": {{itemId}}, "quantity": 1 }
+    ]
+  }
+}
+
+tests {
+  // Run after pause-cafeteria.bru on the same cafeteria (pause is a WRITE lock,
+  // so no order can slip in after it).
+  test("Status is 409 (cafeteria paused, not accepting new orders)", function() {
+    expect(res.status).to.equal(409);
+  });
+}

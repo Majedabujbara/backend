@@ -68,7 +68,8 @@ class CafeteriaService(
             name = cafeteria.name,
             phone = cafeteria.phone,
             createdAt = cafeteria.createdAt,
-            employees = employees
+            employees = employees,
+            pausedAt = cafeteria.pausedAt
         )
     }
 
@@ -117,7 +118,7 @@ class CafeteriaService(
                 itemId = itemId,
                 name = item.name,
                 price = item.price,
-                available = if (recipeBased) {
+                available = cafeteria.pausedAt == null && if (recipeBased) {
                     ingredients.all { it.available || it.removable }
                 } else {
                     stock.quantity > 0
@@ -131,7 +132,8 @@ class CafeteriaService(
         return CustomerMenuResponse(
             cafeteriaId = requireNotNull(cafeteria.cafeteriaId),
             cafeteriaName = cafeteria.name,
-            items = menuItems
+            items = menuItems,
+            pausedAt = cafeteria.pausedAt
         )
     }
 
@@ -152,6 +154,30 @@ class CafeteriaService(
 
         cafeteria.name = name
         cafeteria.phone = phone
+        return cafeteriaRepository.save(cafeteria)
+    }
+
+    // Pausing takes the WRITE lock, so orders being created right now finish
+    // first and new orders wait, then see pausedAt and are rejected. Existing
+    // orders stay untouched: accepted ones can be finished, pending ones can
+    // still be cancelled (or are auto-cancelled later by deleteCafeteria).
+    @Transactional
+    fun pauseCafeteria(id: Int): Cafeteria {
+        val cafeteria = cafeteriaRepository.findActiveByIdForUpdate(id).orElseThrow {
+            CafeteriaNotFoundException("Cafeteria with ID $id not found")
+        }
+        if (cafeteria.pausedAt == null) {
+            cafeteria.pausedAt = LocalDateTime.now()
+        }
+        return cafeteriaRepository.save(cafeteria)
+    }
+
+    @Transactional
+    fun resumeCafeteria(id: Int): Cafeteria {
+        val cafeteria = cafeteriaRepository.findActiveByIdForUpdate(id).orElseThrow {
+            CafeteriaNotFoundException("Cafeteria with ID $id not found")
+        }
+        cafeteria.pausedAt = null
         return cafeteriaRepository.save(cafeteria)
     }
 
