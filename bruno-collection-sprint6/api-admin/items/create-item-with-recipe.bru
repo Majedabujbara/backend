@@ -1,0 +1,51 @@
+meta {
+  name: Create Item With Recipe + Image/Description
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/admin/items
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Recipe Sandwich",
+    "price": 15.00,
+    "imageUrl": "https://example.com/sandwich.jpg",
+    "description": "Recipe sandwich from Sprint 6 test collection",
+    "ingredients": [
+      { "ingredientId": {{ingredientId}}, "quantity": 200, "unit": "G", "isRemovable": false },
+      { "ingredientId": {{optionalIngredientId}}, "quantity": 10, "unit": "G", "isRemovable": true }
+    ]
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("Recipe and image/description are returned", function() {
+    expect(res.body.ingredients).to.be.an("array");
+    expect(res.body.ingredients.length).to.equal(2);
+    expect(res.body.imageUrl).to.equal("https://example.com/sandwich.jpg");
+  });
+}
+
+script:post-response {
+  if (res.body.itemId) {
+    bru.setEnvVar("recipeItemId", res.body.itemId);
+  }
+}

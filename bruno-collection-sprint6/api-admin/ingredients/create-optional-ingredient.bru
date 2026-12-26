@@ -1,0 +1,41 @@
+meta {
+  name: Create Ingredient (optional, KG)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/admin/ingredients
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Cheese",
+    "buyPrice": 1.25,
+    "baseUnit": "KG",
+    "stockQuantity": 5
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}
+
+script:post-response {
+  if (res.body.ingredientId) {
+    bru.setEnvVar("optionalIngredientId", res.body.ingredientId);
+  }
+}

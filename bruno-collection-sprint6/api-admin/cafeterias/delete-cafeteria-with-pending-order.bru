@@ -1,0 +1,27 @@
+meta {
+  name: Delete Cafeteria With Pending Order (Sprint6 order)
+  type: http
+  seq: 30
+}
+
+delete {
+  url: {{baseUrl}}/api/admin/cafeterias/{{cafeteriaId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  // WARNING: destructive - run last, only after the Task 09 flow, on disposable data.
+  // Hybrid policy: PENDING orders are auto-cancelled (stock restored), then the cafeteria is soft-deleted. Expect 204.
+  test("Status is 204", function() {
+    expect(res.status).to.equal(204);
+  });
+}

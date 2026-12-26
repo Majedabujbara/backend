@@ -1,0 +1,36 @@
+meta {
+  name: Create Employee
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/admin/employees
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "fullName": "Employee One",
+    "email": "employee1@emp.com",
+    "phone": "0781234567",
+    "password": "Employee1!",
+    "cafeteriaId": {{cafeteriaId}}
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}

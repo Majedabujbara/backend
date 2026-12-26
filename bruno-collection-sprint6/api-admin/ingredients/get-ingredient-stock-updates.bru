@@ -1,0 +1,30 @@
+meta {
+  name: Get Ingredient Stock Updates (filtered audit)
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/admin/ingredient-stock-updates?movementType=TRANSFER_OUT
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("All returned movements match the filter", function() {
+    expect(res.body).to.be.an("array");
+    res.body.forEach(function(m) { expect(m.movementType).to.equal("TRANSFER_OUT"); });
+  });
+}

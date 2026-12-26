@@ -1,0 +1,25 @@
+meta {
+  name: Get Available Items
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/employee/inventory/available-items
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

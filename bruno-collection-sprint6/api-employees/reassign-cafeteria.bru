@@ -1,0 +1,32 @@
+meta {
+  name: Reassign Employee Cafeteria
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/employees/{{employeeId}}/cafeteria
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "cafeteriaId": {{cafeteriaId}}
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

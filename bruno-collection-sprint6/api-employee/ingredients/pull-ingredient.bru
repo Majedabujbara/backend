@@ -1,0 +1,38 @@
+meta {
+  name: Pull Ingredient From Admin
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/employee/cafeterias/{{cafeteriaId}}/ingredients
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+body:json {
+  {
+    "ingredientId": {{ingredientId}},
+    "quantity": 2
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Both balances moved", function() {
+    expect(res.body.adminNewQuantity).to.be.a("number");
+    expect(res.body.cafeteriaNewQuantity).to.be.a("number");
+  });
+}

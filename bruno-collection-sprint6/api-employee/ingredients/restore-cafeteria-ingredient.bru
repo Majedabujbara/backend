@@ -1,0 +1,25 @@
+meta {
+  name: Restore Cafeteria Ingredient (optional)
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/employee/cafeterias/{{cafeteriaId}}/ingredients/{{optionalIngredientId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Confirm Payment
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/employee/orders/{{orderId}}/confirm-payment
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}

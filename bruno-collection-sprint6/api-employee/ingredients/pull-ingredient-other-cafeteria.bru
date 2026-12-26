@@ -1,0 +1,33 @@
+meta {
+  name: Pull Ingredient For Other Cafeteria (expect 403)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/employee/cafeterias/{{otherCafeteriaId}}/ingredients
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+body:json {
+  {
+    "ingredientId": {{ingredientId}},
+    "quantity": 1
+  }
+}
+
+tests {
+  test("Status is 403", function() {
+    expect(res.status).to.equal(403);
+  });
+}

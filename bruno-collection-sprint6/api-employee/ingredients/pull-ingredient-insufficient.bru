@@ -1,0 +1,33 @@
+meta {
+  name: Pull Ingredient Insufficient (expect 400, no change)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/employee/cafeterias/{{cafeteriaId}}/ingredients
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+body:json {
+  {
+    "ingredientId": {{ingredientId}},
+    "quantity": 999999
+  }
+}
+
+tests {
+  test("Status is 400", function() {
+    expect(res.status).to.equal(400);
+  });
+}

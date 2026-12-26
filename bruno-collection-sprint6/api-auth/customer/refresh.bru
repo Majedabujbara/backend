@@ -1,0 +1,37 @@
+meta {
+  name: Customer Refresh
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/auth/refresh
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Access token is returned", function() {
+    expect(res.body.accessToken).to.be.a("string");
+  });
+}
+
+script:post-response {
+  if (res.body.accessToken) {
+    bru.setEnvVar("customerAccessToken", res.body.accessToken);
+    bru.setEnvVar("accessToken", res.body.accessToken);
+  }
+}
+
+docs {
+  Requires the refreshToken HttpOnly cookie set by Customer Login. Enable Bruno's cookie jar.
+  All accounts share this cookie path, so run this immediately after Customer Login.
+}

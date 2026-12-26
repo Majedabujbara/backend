@@ -1,0 +1,39 @@
+meta {
+  name: Create Order Removing Required Ingredient (expect 400)
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/customer/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+body:json {
+  {
+    "cafeteriaId": {{cafeteriaId}},
+    "items": [
+      {
+        "itemId": {{recipeItemId}},
+        "quantity": 1,
+        "removedIngredientIds": [{{ingredientId}}]
+      }
+    ]
+  }
+}
+
+tests {
+  test("Status is 400 (required ingredient cannot be removed)", function() {
+    expect(res.status).to.equal(400);
+  });
+}

@@ -1,0 +1,33 @@
+meta {
+  name: Create Cafeteria
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/admin/cafeterias
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Main Cafeteria",
+    "phone": "0771234567"
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}

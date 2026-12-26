@@ -1,0 +1,41 @@
+vars:pre-request {
+  baseUrl: http://localhost:8080
+  loginEmail: admin.seed@admin.com
+  loginPassword: Admin@123
+  adminEmail: admin.seed@admin.com
+  adminPassword: Admin@123
+  customerEmail: customer1@gmail.com
+  customerPassword: Password1!
+  employeeEmail: tamer@emp.com
+  employeePassword: Emp@12345
+  userId: 1
+  employeeId: 1
+  customerId: 1
+  cafeteriaId: 6
+  itemId: 2
+  stockId: 1
+  orderId: 1
+  receiptId: 1
+  roleId: 1
+  roleName: ADMIN
+  orderStatus: PENDING
+  ingredientId: 1
+  optionalIngredientId: 2
+  recipeItemId: 1
+  recipeOrderId: 1
+  otherCafeteriaId: 999999
+}
+
+docs {
+  ## Bruno setup (read first)
+  1. Start the backend (http://localhost:8080) against PostgreSQL.
+  2. Select environment "local" (top-right env dropdown) before sending any request.
+     The collection-level vars above are only a fallback so {{baseUrl}} resolves even
+     if no environment is selected; the local environment should still be selected.
+  3. Run api-auth/admin/login, then api-auth/employee/login, then api-auth/customer/login.
+     Each login's post-response script saves its token to adminAccessToken /
+     employeeAccessToken / customerAccessToken (and accessToken) for this Bruno session.
+     Access tokens expire after 1 hour - re-run the matching login when you get 401.
+  4. Enable Bruno's cookie jar if you use the Refresh requests.
+  Seeded demo credentials only - do not put real secrets in this file.
+}

@@ -1,0 +1,30 @@
+meta {
+  name: Get Order With Removed Ingredients
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/orders/{{recipeOrderId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Removed ingredients are visible on the item", function() {
+    expect(res.body.items[0].removedIngredients).to.be.an("array");
+    expect(res.body.items[0].removedIngredients.length).to.equal(1);
+  });
+}

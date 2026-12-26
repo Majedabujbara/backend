@@ -1,0 +1,25 @@
+meta {
+  name: Soft Delete Ingredient In Use (expect 409)
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/admin/ingredients/{{ingredientId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  test("Status is 409 (ingredient used by an active recipe)", function() {
+    expect(res.status).to.equal(409);
+  });
+}

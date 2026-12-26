@@ -1,0 +1,27 @@
+meta {
+  name: Delete Cafeteria With Accepted Order (expect 409)
+  type: http
+  seq: 29
+}
+
+delete {
+  url: {{baseUrl}}/api/admin/cafeterias/{{cafeteriaId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  // Run only after an order of this cafeteria was ACCEPTED by the employee.
+  // Hybrid policy: ACCEPTED orders block deletion with 409; nothing changes.
+  test("Status is 409 (accepted orders must be finished first)", function() {
+    expect(res.status).to.equal(409);
+  });
+}

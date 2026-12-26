@@ -1,0 +1,25 @@
+meta {
+  name: Soft Delete Linked Cafeteria Ingredient (expect 409)
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/api/employee/cafeterias/{{cafeteriaId}}/ingredients/{{ingredientId}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 409 (ingredient used by an offered item)", function() {
+    expect(res.status).to.equal(409);
+  });
+}

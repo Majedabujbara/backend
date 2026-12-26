@@ -1,0 +1,36 @@
+meta {
+  name: Create Item Invalid Recipe (expect 400)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/admin/items
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Bad Recipe",
+    "price": 9.00,
+    "ingredients": [
+      { "ingredientId": 999999, "quantity": 10, "unit": "G", "isRemovable": false }
+    ]
+  }
+}
+
+tests {
+  test("Status is 400 (unknown ingredient in recipe)", function() {
+    expect(res.status).to.equal(400);
+  });
+}

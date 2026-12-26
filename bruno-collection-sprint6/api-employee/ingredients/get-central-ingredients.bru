@@ -1,0 +1,33 @@
+meta {
+  name: Get Central Ingredients (employee)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/employee/ingredients
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Central ingredients have no price field", function() {
+    expect(res.body).to.be.an("array");
+    if (res.body.length > 0) {
+      expect(res.body[0].buyPrice).to.equal(undefined);
+      expect(res.body[0].stockQuantity).to.be.a("number");
+    }
+  });
+}

@@ -1,0 +1,33 @@
+meta {
+  name: Get Admin Ingredient History
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/admin/ingredients/history
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Movements expose movementType and performedByUserId", function() {
+    expect(res.body).to.be.an("array");
+    if (res.body.length > 0) {
+      expect(res.body[0].movementType).to.be.a("string");
+      expect(res.body[0].performedByUserId).to.be.a("number");
+    }
+  });
+}

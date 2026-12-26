@@ -1,0 +1,45 @@
+meta {
+  name: Create Order Removing Optional Ingredient
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/customer/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+body:json {
+  {
+    "cafeteriaId": {{cafeteriaId}},
+    "items": [
+      {
+        "itemId": {{recipeItemId}},
+        "quantity": 1,
+        "removedIngredientIds": [{{optionalIngredientId}}]
+      }
+    ]
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+}
+
+script:post-response {
+  if (res.body.orderId) {
+    bru.setEnvVar("recipeOrderId", res.body.orderId);
+  }
+}

@@ -1,0 +1,45 @@
+meta {
+  name: Create Ingredient (required, KG)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/admin/ingredients
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Chicken",
+    "buyPrice": 2.50,
+    "baseUnit": "KG",
+    "stockQuantity": 10
+  }
+}
+
+tests {
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+
+  test("Ingredient id is returned", function() {
+    expect(res.body.ingredientId).to.be.a("number");
+  });
+}
+
+script:post-response {
+  if (res.body.ingredientId) {
+    bru.setEnvVar("ingredientId", res.body.ingredientId);
+  }
+}

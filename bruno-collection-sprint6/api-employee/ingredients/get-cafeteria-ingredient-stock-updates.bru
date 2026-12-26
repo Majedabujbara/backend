@@ -1,0 +1,34 @@
+meta {
+  name: Get Cafeteria Ingredient Stock Updates (filtered audit)
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/employee/cafeterias/{{cafeteriaId}}/ingredient-stock-updates?movementType=ORDER_CANCEL_RESTORE
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{employeeAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("All returned movements are cancel restores of this cafeteria", function() {
+    expect(res.body).to.be.an("array");
+    const expectedCafeteriaId = parseInt(bru.getEnvVar("cafeteriaId"), 10);
+    res.body.forEach(function(m) {
+      expect(m.movementType).to.equal("ORDER_CANCEL_RESTORE");
+      expect(m.cafeteriaId).to.equal(expectedCafeteriaId);
+    });
+  });
+}

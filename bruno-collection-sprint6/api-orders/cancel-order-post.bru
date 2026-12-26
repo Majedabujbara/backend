@@ -1,0 +1,25 @@
+meta {
+  name: Cancel Order (POST variant)
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/orders/{{recipeOrderId}}/cancel
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

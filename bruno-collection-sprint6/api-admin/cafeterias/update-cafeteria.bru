@@ -1,0 +1,33 @@
+meta {
+  name: Update Cafeteria
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/admin/cafeterias/{{cafeteriaId}}
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Main Cafeteria Updated",
+    "phone": "0771234567"
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

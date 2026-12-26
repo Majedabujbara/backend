@@ -1,0 +1,44 @@
+meta {
+  name: Update Item With Recipe + Image/Description
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{baseUrl}}/api/admin/items/{{recipeItemId}}
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Recipe Sandwich",
+    "price": 16.00,
+    "imageUrl": "https://example.com/sandwich-v2.jpg",
+    "description": "Updated recipe sandwich",
+    "ingredients": [
+      { "ingredientId": {{ingredientId}}, "quantity": 200, "unit": "G", "isRemovable": false },
+      { "ingredientId": {{optionalIngredientId}}, "quantity": 10, "unit": "G", "isRemovable": true }
+    ]
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("Image/description updated", function() {
+    expect(res.body.imageUrl).to.equal("https://example.com/sandwich-v2.jpg");
+    expect(res.body.ingredients.length).to.equal(2);
+  });
+}

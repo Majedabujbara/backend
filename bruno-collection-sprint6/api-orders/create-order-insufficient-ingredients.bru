@@ -1,0 +1,35 @@
+meta {
+  name: Create Order Insufficient Ingredients (expect 409)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/customer/orders
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{customerAccessToken}}
+}
+
+body:json {
+  {
+    "cafeteriaId": {{cafeteriaId}},
+    "items": [
+      { "itemId": {{recipeItemId}}, "quantity": 9999 }
+    ]
+  }
+}
+
+tests {
+  test("Status is 409 INSUFFICIENT_STOCK", function() {
+    expect(res.status).to.equal(409);
+  });
+}

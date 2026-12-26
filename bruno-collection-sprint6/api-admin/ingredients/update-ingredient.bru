@@ -1,0 +1,35 @@
+meta {
+  name: Update Ingredient
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/admin/ingredients/{{ingredientId}}
+  body: json
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+body:json {
+  {
+    "name": "Sprint6 Chicken",
+    "buyPrice": 3.00,
+    "baseUnit": "KG",
+    "quantityToAdd": 2
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

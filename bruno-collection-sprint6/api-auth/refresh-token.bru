@@ -1,0 +1,32 @@
+meta {
+  name: Refresh (Active Account)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/auth/refresh
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}
+
+script:post-response {
+  if (res.body.accessToken) {
+    bru.setEnvVar("accessToken", res.body.accessToken);
+  }
+}
+
+docs {
+  Requires the refreshToken HttpOnly cookie set by the most recent Login. Enable Bruno's cookie jar.
+  For a manual test, add a Cookie header using the refreshToken environment value.
+}
