@@ -1,0 +1,29 @@
+meta {
+  name: Pause Cafeteria (stop new orders)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/admin/cafeterias/{{cafeteriaId}}/pause
+  body: none
+  auth: bearer
+}
+
+headers {
+  Accept: application/json
+}
+
+auth:bearer {
+  token: {{adminAccessToken}}
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+
+  test("pausedAt is set", function() {
+    expect(res.body.pausedAt).to.be.a("string");
+  });
+}

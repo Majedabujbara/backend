@@ -20,6 +20,11 @@ class Cafeteria(
     @Column(name = "deleted_at")
     var deletedAt: LocalDateTime? = null,
 
+    // Non-null while the admin has paused this cafeteria: it stays visible
+    // (badged as stopped) but rejects new orders. Resuming clears it.
+    @Column(name = "paused_at")
+    var pausedAt: LocalDateTime? = null,
+
     @Column(name = "created_at", nullable = false, updatable = false)
     var createdAt: LocalDateTime = LocalDateTime.now()
 )

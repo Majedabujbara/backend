@@ -48,6 +48,20 @@ class CafeteriaController(
         return cafeteriaService.updateCafeteria(id, request)
     }
 
+    // الأدمن يوقف استقبال طلبات جديدة على كافيتريا (تبقى ظاهرة كمتوقفة للعملاء)
+    @PostMapping("/api/admin/cafeterias/{id}/pause")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun pauseCafeteria(@PathVariable id: Int): Cafeteria {
+        return cafeteriaService.pauseCafeteria(id)
+    }
+
+    // الأدمن يستأنف استقبال الطلبات على كافيتريا متوقفة
+    @PostMapping("/api/admin/cafeterias/{id}/resume")
+    @PreAuthorize("hasRole('ADMIN')")
+    fun resumeCafeteria(@PathVariable id: Int): Cafeteria {
+        return cafeteriaService.resumeCafeteria(id)
+    }
+
     // الأدمن يحذف كافيتريا حذفاً ناعماً مع تعطيل موظفيها
     @DeleteMapping("/api/admin/cafeterias/{id}")
     @PreAuthorize("hasRole('ADMIN')")

@@ -7,6 +7,9 @@ import com.university.backend.cafeteria.dtos.CafeteriaEmployeeSummary
 import com.university.backend.exceptions.CafeteriaNotFoundException
 import com.university.backend.exceptions.InvalidEmployeeRoleException
 import com.university.backend.exceptions.UserNotFoundException
+import com.university.backend.order.OrderCancellationService
+import com.university.backend.order.OrderRepository
+import com.university.backend.order.OrderStatus
 import com.university.backend.person.Admin.dtos.AssignCafeteriaRequest
 import com.university.backend.person.Admin.dtos.CreateEmployeeRequest
 import com.university.backend.person.Admin.dtos.EmployeeResponse
@@ -29,7 +32,9 @@ class AdminService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val roleRepository: RoleRepository,
     private val passwordEncoder: PasswordEncoder,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val orderRepository: OrderRepository,
+    private val orderCancellationService: OrderCancellationService
 ) {
 
     // عرض جميع الموظفين الفعالين
@@ -128,6 +133,31 @@ class AdminService(
     @Transactional
     fun softDeleteEmployee(employeeId: Long) {
         val employee = requireActiveEmployee(employeeId)
+
+        // Orders belong to the cafeteria, not to this employee: any remaining
+        // employee can finish them. The only hard block is deleting the LAST
+        // active employee while ACCEPTED orders still need someone to confirm
+        // payment (the cafeteria would become undeletable). PENDING orders
+        // never block: the customer can cancel them, a replacement employee
+        // can accept them, or cafeteria deletion auto-cancels them.
+        val cafeteriaId = employee.cafeteria?.cafeteriaId
+        if (cafeteriaId != null) {
+            // WRITE lock: waits for an order being accepted right now (its
+            // accept takes the same row READ), so the count below is stable.
+            cafeteriaRepository.findActiveByIdForUpdate(cafeteriaId)
+            val accepted = orderRepository.countByCafeteria_CafeteriaIdAndStatus(cafeteriaId, OrderStatus.ACCEPTED)
+            if (accepted > 0) {
+                val activeEmployees = personRepository.findAllActiveByCafeteriaId(cafeteriaId)
+                    .filter { it.role?.roleName.equals("EMPLOYEE", ignoreCase = true) }
+                if (activeEmployees.size <= 1) {
+                    throw ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Cannot delete the last employee of this cafeteria while it has $accepted accepted orders"
+                    )
+                }
+            }
+        }
+
         softDeleteAccountInternal(employee)
     }
 
@@ -148,7 +178,9 @@ class AdminService(
     // حذف عميل حذفاً ناعماً وإبطال جلساته (الأدمن يحذف العملاء ناعماً فقط دون إنشاء أو تعديل)
     @Transactional
     fun softDeleteCustomer(customerId: Long) {
-        val customer = personRepository.findByIdAndDeletedAtIsNull(customerId)
+        // WRITE lock on the customer row: an order being created right now
+        // holds it SHARE, so the counts below already include that order.
+        val customer = personRepository.findByIdAndDeletedAtIsNullForUpdate(customerId)
             .orElseThrow { UserNotFoundException("Customer not found with id: $customerId") }
 
         val roleName = customer.role?.roleName.orEmpty()
@@ -157,6 +189,21 @@ class AdminService(
         }
         if (!roleName.equals("CUSTOMER", ignoreCase = true)) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not a customer")
+        }
+
+        // ACCEPTED orders block deletion until the employee confirms payment
+        // (they become COMPLETED and stop blocking). PENDING orders are
+        // auto-cancelled in this same transaction, restoring stock exactly.
+        val accepted = orderRepository.countByCustomer_IdAndStatus(customerId, OrderStatus.ACCEPTED)
+        if (accepted > 0) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Customer cannot be deleted because they have $accepted accepted orders"
+            )
+        }
+        val pendingOrders = orderRepository.findAllByCustomer_IdAndStatus(customerId, OrderStatus.PENDING)
+        for (order in pendingOrders) {
+            order.id?.let { orderCancellationService.cancelOrder(it) }
         }
 
         softDeleteAccountInternal(customer)
@@ -191,7 +238,8 @@ class AdminService(
             name = cafeteria.name,
             phone = cafeteria.phone,
             createdAt = cafeteria.createdAt,
-            employees = employees
+            employees = employees,
+            pausedAt = cafeteria.pausedAt
         )
     }
 

@@ -1,12 +1,14 @@
 package com.university.backend.cafeteria.dtos
 
 import java.math.BigDecimal
+import java.time.LocalDateTime
 
 // Quantities are deliberately absent: customers only see whether something is available
 data class CustomerMenuResponse(
     val cafeteriaId: Int,
     val cafeteriaName: String,
-    val items: List<CustomerMenuItem>
+    val items: List<CustomerMenuItem>,
+    val pausedAt: LocalDateTime? = null
 )
 
 data class CustomerMenuItem(

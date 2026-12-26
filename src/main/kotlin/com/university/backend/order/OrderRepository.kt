@@ -25,6 +25,10 @@ interface OrderRepository : JpaRepository<Order, Long> {
 
     fun countByCafeteria_CafeteriaIdAndStatus(cafeteriaId: Int, status: OrderStatus): Long
 
+    fun countByCustomer_IdAndStatus(customerId: Long, status: OrderStatus): Long
+
+    fun findAllByCustomer_IdAndStatus(customerId: Long, status: OrderStatus): List<Order>
+
     @Query("""
         SELECT o FROM Order o
         WHERE o.cafeteria.cafeteriaId = :cafeteriaId

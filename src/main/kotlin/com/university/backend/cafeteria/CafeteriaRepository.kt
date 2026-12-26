@@ -20,6 +20,12 @@ interface CafeteriaRepository : JpaRepository<Cafeteria, Int> {
     @Query("SELECT c FROM Cafeteria c WHERE c.cafeteriaId = :cafeteriaId AND c.deletedAt IS NULL")
     fun findActiveByIdForDelete(@Param("cafeteriaId") cafeteriaId: Int): Optional<Cafeteria>
 
+    // Used when pausing/resuming: waits for orders being created right now,
+    // and makes new ones wait (same WRITE lock semantics as delete)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Cafeteria c WHERE c.cafeteriaId = :cafeteriaId AND c.deletedAt IS NULL")
+    fun findActiveByIdForUpdate(@Param("cafeteriaId") cafeteriaId: Int): Optional<Cafeteria>
+
     // Used when ordering: orders don't block each other, only a delete does
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("SELECT c FROM Cafeteria c WHERE c.cafeteriaId = :cafeteriaId AND c.deletedAt IS NULL")

@@ -43,7 +43,7 @@ class OrderService(
         }
 
         val customer = personRepository
-            .findByIdAndDeletedAtIsNull(currentUserProvider.userId)
+            .findByIdAndDeletedAtIsNullForShare(currentUserProvider.userId)
             .orElseThrow {
                 ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -59,6 +59,16 @@ class OrderService(
                     "Cafeteria not found"
                 )
             }
+
+        // Paused cafeterias stay visible but reject new orders (existing
+        // pending/accepted orders are unaffected). The READ lock above makes
+        // this check race-safe against a concurrent pause.
+        if (cafeteria.pausedAt != null) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Cafeteria is paused and not accepting new orders"
+            )
+        }
 
         // Same item with the same removals becomes one line; different removals stay separate lines
         val lines = request.items
