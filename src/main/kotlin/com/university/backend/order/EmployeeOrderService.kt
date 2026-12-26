@@ -79,7 +79,8 @@ class EmployeeOrderService(
                 itemName = item.itemName,
                 quantity = item.quantity,
                 unitPrice = item.unitPrice,
-                subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong()))
+                subtotal = item.unitPrice.multiply(BigDecimal.valueOf(item.quantity.toLong())),
+                removedIngredients = item.removedIngredientNames()
             )
         }
 
@@ -272,7 +273,8 @@ class EmployeeOrderService(
                 itemName = item.itemName,
                 quantity = qty,
                 unitPrice = item.unitPrice,
-                subtotal = subtotal
+                subtotal = subtotal,
+                removedIngredients = item.removedIngredientNames()
             )
         }
 

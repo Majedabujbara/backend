@@ -15,9 +15,13 @@ class OrderCancellationServiceTest {
     private val stockRestorationService =
         mock(StockRestorationService::class.java)
 
+    private val orderIngredientService =
+        mock(OrderIngredientService::class.java)
+
     private val service = OrderCancellationService(
         orderRepository,
-        stockRestorationService
+        stockRestorationService,
+        orderIngredientService
     )
 
     @Test
@@ -40,6 +44,7 @@ class OrderCancellationServiceTest {
 
         verify(orderRepository).findByIdForUpdate(1L)
         verify(stockRestorationService).restoreOrderStock(order)
+        verify(orderIngredientService).restore(order)
     }
 
     @Test

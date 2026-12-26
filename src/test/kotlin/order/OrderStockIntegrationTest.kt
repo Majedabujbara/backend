@@ -140,7 +140,7 @@ class OrderStockIntegrationTest {
             } catch (exception: ResponseStatusException) {
 
                 assertEquals(
-                    HttpStatus.BAD_REQUEST,
+                    HttpStatus.CONFLICT,
                     exception.statusCode
                 )
 

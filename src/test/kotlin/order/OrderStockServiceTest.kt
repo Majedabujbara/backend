@@ -58,7 +58,7 @@ class OrderStockServiceTest {
             service.deductStock(1, mapOf(5 to 11))
         }
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
         assertEquals(
             "Requested quantity is not available",
             exception.reason
@@ -211,7 +211,7 @@ class OrderStockServiceTest {
             service.deductStock(1, mapOf(5 to 3))
         }
 
-        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals(HttpStatus.CONFLICT, exception.statusCode)
         assertEquals("Not enough quantity of Lemon Juice", exception.reason)
         assertEquals(2, stock.quantity)
     }

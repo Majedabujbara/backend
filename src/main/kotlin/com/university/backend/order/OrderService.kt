@@ -1,11 +1,17 @@
 ﻿package com.university.backend.order
 
 import com.university.backend.cafeteria.CafeteriaRepository
+import com.university.backend.ingredient.ItemIngredient
+import com.university.backend.ingredient.ItemIngredientRepository
+import com.university.backend.ingredient.OrderItemRemovedIngredient
+import com.university.backend.order.dto.CreateOrderItemRequest
 import com.university.backend.order.dto.CreateOrderRequest
 import com.university.backend.order.dto.OrderItemResponse
 import com.university.backend.order.dto.OrderResponse
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
+import com.university.backend.stock.Stock
+import com.university.backend.stock.StockRepository
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -19,7 +25,10 @@ class OrderService(
     private val cafeteriaRepository: CafeteriaRepository,
     private val personRepository: PersonRepository,
     private val currentUserProvider: CurrentUserProvider,
-    private val orderCancellationService: OrderCancellationService
+    private val orderCancellationService: OrderCancellationService,
+    private val orderIngredientService: OrderIngredientService,
+    private val itemIngredientRepository: ItemIngredientRepository,
+    private val stockRepository: StockRepository
 ) {
 
     // Create a new order
@@ -51,16 +60,19 @@ class OrderService(
                 )
             }
 
-        val requestedItems = request.items
-            .groupBy { it.itemId }
-            .mapValues { (_, items) ->
-                items.sumOf { it.quantity }
-            }
+        // Same item with the same removals becomes one line; different removals stay separate lines
+        val lines = request.items
+            .groupBy { it.itemId to it.removedIngredientIds.toSet() }
+            .map { (key, items) -> OrderLine(key.first, key.second, totalQuantity(items)) }
 
-        val lockedStocks = orderStockService.deductStock(
-            request.cafeteriaId,
-            requestedItems
-        )
+        val recipes = itemIngredientRepository
+            .findRecipes(lines.map { it.itemId }.toSet())
+            .groupBy { it.id.itemId }
+        lines.forEach { validateRemovals(it, recipes[it.itemId].orEmpty()) }
+
+        val (recipeLines, readyMadeLines) = lines.partition { it.itemId in recipes }
+        val stocks = findRecipeItemStocks(request.cafeteriaId, recipeLines) +
+                deductReadyMadeStock(request.cafeteriaId, readyMadeLines)
 
         val order = Order().apply {
             this.customer = customer
@@ -68,47 +80,103 @@ class OrderService(
             this.status = OrderStatus.PENDING
         }
 
-        var totalPrice = BigDecimal.ZERO
-
-        for ((itemId, quantity) in requestedItems) {
-
-            val stock = lockedStocks[itemId]
-                ?: throw ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Stock not found for item $itemId"
-                )
-
+        for (line in lines) {
+            val stock = stocks.getValue(line.itemId)
             val item = stock.item
-                ?: throw ResponseStatusException(
-                    HttpStatus.NOT_FOUND,
-                    "Item not found"
-                )
+                ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found")
 
-            val unitPrice = item.price
-
-            val subtotal = unitPrice.multiply(
-                BigDecimal.valueOf(quantity.toLong())
-            )
-
-            totalPrice = totalPrice.add(subtotal)
-
+            // Name, price and removed ingredients are copied, so later changes never alter this order
             val orderItem = OrderItem().apply {
                 this.order = order
                 this.stock = stock
                 this.itemName = item.name
-                this.unitPrice = unitPrice
-                this.quantity = quantity
+                this.unitPrice = item.price
+                this.quantity = line.quantity
+                this.recipeBased = line.itemId in recipes
             }
-
+            recipes[line.itemId].orEmpty()
+                .filter { it.id.ingredientId in line.removedIngredientIds }
+                .forEach { row ->
+                    orderItem.removedIngredients.add(OrderItemRemovedIngredient().apply {
+                        this.orderItem = orderItem
+                        this.ingredient = row.ingredient
+                        this.ingredientName = row.ingredient.name
+                    })
+                }
             order.items.add(orderItem)
         }
 
-        order.totalPrice = totalPrice
+        // Removing an ingredient does not change the price
+        order.totalPrice = order.items.fold(BigDecimal.ZERO) { sum, item ->
+            sum + item.unitPrice * BigDecimal(item.quantity)
+        }
 
+        // Saved first because the ingredient movements need the order id.
+        // If an ingredient is short, the exception rolls the whole order back.
         val savedOrder = orderRepository.save(order)
+
+        orderIngredientService.deduct(
+            savedOrder,
+            recipeLines.flatMap { line ->
+                recipes.getValue(line.itemId)
+                    .filter { it.id.ingredientId !in line.removedIngredientIds }
+                    .map { it to line.quantity }
+            }
+        )
 
         return toOrderResponse(savedOrder)
     }
+
+    private data class OrderLine(
+        val itemId: Int,
+        val removedIngredientIds: Set<Int>,
+        val quantity: Int
+    )
+
+    private fun totalQuantity(items: List<CreateOrderItemRequest>): Int {
+        val total = items.sumOf { it.quantity.toLong() }
+        if (total > Int.MAX_VALUE) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Requested quantity is too large")
+        }
+        return total.toInt()
+    }
+
+    private fun validateRemovals(line: OrderLine, recipe: List<ItemIngredient>) {
+        for (ingredientId in line.removedIngredientIds) {
+            val row = recipe.find { it.id.ingredientId == ingredientId }
+                ?: throw ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Ingredient $ingredientId is not part of item ${line.itemId}"
+                )
+            if (!row.removable) {
+                throw ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "${row.ingredient.name} is required and cannot be removed"
+                )
+            }
+        }
+    }
+
+    // Recipe-based items use their stock row only as "offered by this cafeteria"; its quantity is ignored
+    private fun findRecipeItemStocks(cafeteriaId: Int, lines: List<OrderLine>): Map<Int, Stock> {
+        if (lines.isEmpty()) return emptyMap()
+
+        val offered = stockRepository
+            .findOfferedItems(cafeteriaId, lines.map { it.itemId }.toSet())
+            .associateBy { requireNotNull(it.item?.itemId) }
+
+        lines.firstOrNull { it.itemId !in offered }?.let {
+            throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Item ${it.itemId} is not offered by this cafeteria"
+            )
+        }
+        return offered
+    }
+
+    private fun deductReadyMadeStock(cafeteriaId: Int, lines: List<OrderLine>): Map<Int, Stock> =
+        if (lines.isEmpty()) emptyMap()
+        else orderStockService.deductStock(cafeteriaId, lines.associate { it.itemId to it.quantity })
 
     // Get all orders belonging to the logged-in customer
     @Transactional(readOnly = true)
@@ -209,7 +277,8 @@ class OrderService(
                     unitPrice = orderItem.unitPrice,
                     subtotal = orderItem.unitPrice.multiply(
                         BigDecimal.valueOf(orderItem.quantity.toLong())
-                    )
+                    ),
+                    removedIngredients = orderItem.removedIngredientNames()
                 )
             }
         )

@@ -1,5 +1,6 @@
 package com.university.backend.item.dto
 
+import jakarta.validation.Valid
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Digits
@@ -20,6 +21,10 @@ data class CreateItemRequest(
     @field:DecimalMax(value = "999.99", inclusive = true, message = "Price must not exceed 999.99")
     @field:Digits(integer = 3, fraction = 2, message = "Price must have up to 3 integer digits and 2 decimal places")
     val price: BigDecimal,
+
+    // Leave it out for a ready-made item
+    @field:Valid
+    val ingredients: List<RecipeIngredientRequest>? = null,
 
     @field:Size(max = 500, message = "Image URL must be at most 500 characters")
     val imageUrl: String? = null,

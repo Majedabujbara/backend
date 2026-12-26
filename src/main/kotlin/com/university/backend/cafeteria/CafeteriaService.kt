@@ -3,8 +3,13 @@ package com.university.backend.cafeteria
 import com.university.backend.cafeteria.dtos.CafeteriaDetailResponse
 import com.university.backend.cafeteria.dtos.CafeteriaEmployeeSummary
 import com.university.backend.cafeteria.dtos.CreateCafeteriaRequest
+import com.university.backend.cafeteria.dtos.CustomerMenuIngredient
+import com.university.backend.cafeteria.dtos.CustomerMenuItem
+import com.university.backend.cafeteria.dtos.CustomerMenuResponse
 import com.university.backend.cafeteria.dtos.UpdateCafeteriaRequest
 import com.university.backend.exceptions.CafeteriaNotFoundException
+import com.university.backend.ingredient.CafeteriaIngredientRepository
+import com.university.backend.ingredient.ItemIngredientRepository
 import com.university.backend.person.PersonRepository
 import com.university.backend.security.CurrentUserProvider
 import com.university.backend.session.SessionRepository
@@ -14,6 +19,7 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.time.LocalDateTime
 
 @Service
@@ -22,7 +28,9 @@ class CafeteriaService(
     private val currentUserProvider: CurrentUserProvider,
     private val personRepository: PersonRepository,
     private val sessionRepository: SessionRepository,
-    private val stockRepository: StockRepository
+    private val stockRepository: StockRepository,
+    private val itemIngredientRepository: ItemIngredientRepository,
+    private val cafeteriaIngredientRepository: CafeteriaIngredientRepository
 ) {
 
     @Transactional(readOnly = true)
@@ -69,31 +77,55 @@ class CafeteriaService(
     }
 
     @Transactional(readOnly = true)
-    fun getCustomerMenu(cafeteriaId: Int): Map<String, Any> {
+    fun getCustomerMenu(cafeteriaId: Int): CustomerMenuResponse {
         val cafeteria = cafeteriaRepository.findByCafeteriaIdAndDeletedAtIsNull(cafeteriaId)
             .orElseThrow { CafeteriaNotFoundException("Cafeteria with ID $cafeteriaId not found") }
 
-        val menuItems = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
-            // Catalog items stay on the menu (out-of-stock ones shown as not enough quantity).
-            // Items removed from the catalog stay only while stock remains, since they can't be restocked.
-            .filter { stock -> stock.item != null && (stock.quantity > 0 || stock.item?.active == true) }
-            .map { stock ->
-                val item = requireNotNull(stock.item)
-                mapOf(
-                    "itemId" to (item.itemId ?: 0),
-                    "name" to item.name,
-                    "price" to item.price,
-                    "quantity" to stock.quantity,
-                    "available" to (stock.quantity > 0),
-                    "imageUrl" to item.imageUrl,
-                    "description" to item.description
+        val stocks = stockRepository.findAllByCafeteriaCafeteriaIdAndActiveTrue(cafeteriaId)
+        val recipes = itemIngredientRepository
+            .findRecipes(stocks.mapNotNull { it.item?.itemId })
+            .groupBy { it.id.itemId }
+        val balances = cafeteriaIngredientRepository
+            .findAllByCafeteria_CafeteriaIdAndActiveTrue(cafeteriaId)
+            .associate { it.ingredient.id to it.quantity }
+
+        val menuItems = stocks.mapNotNull { stock ->
+            val item = stock.item ?: return@mapNotNull null
+            val itemId = requireNotNull(item.itemId)
+
+            val ingredients = recipes[itemId].orEmpty().map { row ->
+                val neededForOne = row.unit.convertTo(row.quantityRequired, row.ingredient.baseUnit)
+                CustomerMenuIngredient(
+                    ingredientId = row.id.ingredientId,
+                    name = row.ingredient.name,
+                    removable = row.removable,
+                    available = (balances[row.id.ingredientId] ?: BigDecimal.ZERO) >= neededForOne
                 )
             }
+            val recipeBased = ingredients.isNotEmpty()
 
-        return mapOf(
-            "cafeteriaId" to requireNotNull(cafeteria.cafeteriaId),
-            "cafeteriaName" to cafeteria.name,
-            "items" to menuItems
+            // Items removed from the catalog stay only while finished stock remains
+            if (!item.active && (recipeBased || stock.quantity == 0)) return@mapNotNull null
+
+            CustomerMenuItem(
+                itemId = itemId,
+                name = item.name,
+                price = item.price,
+                available = if (recipeBased) {
+                    ingredients.all { it.available || it.removable }
+                } else {
+                    stock.quantity > 0
+                },
+                ingredients = ingredients,
+                imageUrl = item.imageUrl,
+                description = item.description
+            )
+        }
+
+        return CustomerMenuResponse(
+            cafeteriaId = requireNotNull(cafeteria.cafeteriaId),
+            cafeteriaName = cafeteria.name,
+            items = menuItems
         )
     }
 

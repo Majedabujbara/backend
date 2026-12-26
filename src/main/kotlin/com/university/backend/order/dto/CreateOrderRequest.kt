@@ -26,7 +26,9 @@ data class CreateOrderItemRequest(
 
     @field:NotNull
     @field:Positive
-    // Only real JSON integers are accepted: 1.5 or "2" are rejected with 400 instead of being truncated
+
     @param:JsonDeserialize(using = StockQuantityDeserializer::class)
-    val quantity: Int
+    val quantity: Int,
+
+    val removedIngredientIds: List<Int> = emptyList()
 )
