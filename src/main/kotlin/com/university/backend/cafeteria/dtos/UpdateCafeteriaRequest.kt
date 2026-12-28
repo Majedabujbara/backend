@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size
 
 data class UpdateCafeteriaRequest(
 
-    // اسم الكافيتريا: بين 2 و 100 حرف مع أحرف فقط ومسافة مفردة بين الكلمات
+    // اسم الكافيتريا: بين 2 و 40 حرفاً مع أحرف فقط ومسافة مفردة بين الكلمات
     @field:NotBlank(message = "Cafeteria name is required")
     @field:Size(min = 2, max = 40, message = "Cafeteria name must be between 2 and 40 characters")
     @field:Pattern(

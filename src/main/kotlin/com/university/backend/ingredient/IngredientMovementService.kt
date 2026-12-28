@@ -32,8 +32,10 @@ class IngredientMovementService(
         previousQuantity: BigDecimal,
         newQuantity: BigDecimal,
         performedByUserId: Long,
-        order: Order? = null
+        order: Order? = null,
+        discardedQuantity: BigDecimal = BigDecimal.ZERO
     ) {
+        require(discardedQuantity >= BigDecimal.ZERO) { "Discarded quantity must not be negative" }
         movementRepository.save(IngredientStockUpdate().apply {
             this.movementType = type
             this.ingredient = ingredient
@@ -43,6 +45,7 @@ class IngredientMovementService(
             this.unit = ingredient.baseUnit
             this.employee = personRepository.getReferenceById(performedByUserId)
             this.order = order
+            this.discardedQuantity = discardedQuantity
         })
     }
 

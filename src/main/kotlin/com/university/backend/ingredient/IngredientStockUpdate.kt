@@ -68,4 +68,9 @@ class IngredientStockUpdate {
 
     @Column(name = "updated_at", nullable = false, updatable = false)
     var updatedAt: LocalDateTime = LocalDateTime.now()
+
+    // Amount that could not be restored into the cafeteria balance because it would
+    // exceed the NUMERIC(14,3) ceiling; recorded explicitly so the audit shows the loss.
+    @Column(name = "discarded_quantity", nullable = false, precision = 14, scale = 3, updatable = false)
+    var discardedQuantity: BigDecimal = BigDecimal.ZERO
 }

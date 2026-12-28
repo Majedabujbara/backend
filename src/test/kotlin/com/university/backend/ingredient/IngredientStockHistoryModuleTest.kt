@@ -45,7 +45,8 @@ import java.time.LocalDateTime
 class IngredientStockHistoryModuleTest {
 
     private val repository = mock(IngredientStockUpdateRepository::class.java)
-    private val recorder = IngredientStockHistoryRecorderService(repository)
+    private val movementService = mock(IngredientMovementService::class.java)
+    private val recorder = IngredientStockHistoryRecorderService(repository, movementService)
 
     @Test
     fun `records valid ingredient movement with resolved relations`() {
@@ -66,17 +67,10 @@ class IngredientStockHistoryModuleTest {
             cafeteriaId = 11
         )
 
-        val captor = ArgumentCaptor.forClass(IngredientStockUpdate::class.java)
-        verify(repository).save(captor.capture() ?: IngredientStockUpdate())
-        val saved = captor.value
-        assertEquals(ingredient, saved.ingredient)
-        assertEquals(actor, saved.employee)
-        assertEquals(cafeteria, saved.cafeteria)
-        assertEquals(IngredientMovementType.TRANSFER_IN, saved.movementType)
-        assertEquals(BigDecimal("1.250"), saved.previousQuantity)
-        assertEquals(BigDecimal("2.500"), saved.newQuantity)
-        assertEquals(IngredientUnit.KG, saved.unit)
-        assertNotNull(saved.updatedAt)
+        verify(movementService).record(
+            IngredientMovementType.TRANSFER_IN, ingredient, cafeteria,
+            BigDecimal("1.250"), BigDecimal("2.500"), 7L, null
+        )
     }
 
     @Test
@@ -91,7 +85,10 @@ class IngredientStockHistoryModuleTest {
             BigDecimal("4.000"), BigDecimal("4.000"), IngredientUnit.KG, 7L
         )
 
-        verify(repository).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+        verify(movementService).record(
+            IngredientMovementType.CENTRAL_ADJUSTMENT, ingredient, null,
+            BigDecimal("4.000"), BigDecimal("4.000"), 7L, null
+        )
     }
 
     @Test
@@ -105,7 +102,7 @@ class IngredientStockHistoryModuleTest {
             recorder.recordMovement(3, IngredientStockMovementType.ORDER_DEDUCTION,
                 BigDecimal.ONE, BigDecimal.ZERO, IngredientUnit.KG, 7L, 11)
         }
-        verify(repository, never()).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+        verifyNoInteractions(movementService)
     }
 
     @Test
@@ -134,7 +131,7 @@ class IngredientStockHistoryModuleTest {
         assertThrows(IllegalArgumentException::class.java) {
             recorder.recordMovement(3, IngredientStockMovementType.RESTORE, BigDecimal.ZERO, BigDecimal.ZERO, IngredientUnit.KG, 7L)
         }
-        verify(repository, never()).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+        verifyNoInteractions(movementService)
     }
 
     @Test
@@ -152,7 +149,7 @@ class IngredientStockHistoryModuleTest {
         assertThrows(IllegalArgumentException::class.java) {
             recorder.recordMovement(3, IngredientStockMovementType.RESTORE, BigDecimal.ZERO, BigDecimal.ZERO, IngredientUnit.KG, 7L, 11)
         }
-        verify(repository, never()).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+        verifyNoInteractions(movementService)
     }
 
     @Test
@@ -227,16 +224,20 @@ class IngredientStockHistoryModuleTest {
         val context = AnnotationConfigApplicationContext(RecorderTransactionConfiguration::class.java)
         val proxy = context.getBean(IngredientStockHistoryRecorder::class.java)
         val repository = context.getBean(IngredientStockUpdateRepository::class.java)
+        val movementService = context.getBean(RecorderTransactionConfiguration::class.java).movementService
         val txManager = context.getBean(RecordingTransactionManager::class.java)
 
         try {
-            stubValidActorAndIngredient(repository)
+            val ingredient = stubValidActorAndIngredient(repository)
             TransactionTemplate(txManager).executeWithoutResult {
                 proxy.recordMovement(3, IngredientStockMovementType.RESTORE,
                     BigDecimal.ZERO, BigDecimal.ONE, IngredientUnit.KG, 7L)
             }
 
-            verify(repository).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+            verify(movementService).record(
+                IngredientMovementType.CENTRAL_ADJUSTMENT, ingredient, null,
+                BigDecimal.ZERO, BigDecimal.ONE, 7L, null
+            )
             assertTrue(txManager.lastTransaction!!.committed)
             assertTrue(proxy is org.springframework.aop.framework.Advised)
         } finally {
@@ -249,12 +250,16 @@ class IngredientStockHistoryModuleTest {
         val context = AnnotationConfigApplicationContext(RecorderTransactionConfiguration::class.java)
         val proxy = context.getBean(IngredientStockHistoryRecorder::class.java)
         val repository = context.getBean(IngredientStockUpdateRepository::class.java)
+        val movementService = context.getBean(RecorderTransactionConfiguration::class.java).movementService
         val txManager = context.getBean(RecordingTransactionManager::class.java)
 
         try {
-            stubValidActorAndIngredient(repository)
+            val ingredient = stubValidActorAndIngredient(repository)
             org.mockito.Mockito.doThrow(IllegalStateException("insert failed"))
-                .`when`(repository).save((org.mockito.ArgumentMatchers.any(IngredientStockUpdate::class.java) ?: IngredientStockUpdate()))
+                .`when`(movementService).record(
+                    IngredientMovementType.CENTRAL_ADJUSTMENT, ingredient, null,
+                    BigDecimal.ZERO, BigDecimal.ONE, 7L, null
+                )
 
             assertThrows(IllegalStateException::class.java) {
                 TransactionTemplate(txManager).executeWithoutResult {
@@ -293,11 +298,13 @@ class IngredientStockHistoryModuleTest {
         }
     }
 
-    private fun stubValidActorAndIngredient(repository: IngredientStockUpdateRepository) {
-        `when`(repository.findIngredient(3)).thenReturn(Ingredient().apply { id = 3 })
+    private fun stubValidActorAndIngredient(repository: IngredientStockUpdateRepository): Ingredient {
+        val ingredient = Ingredient().apply { id = 3 }
+        `when`(repository.findIngredient(3)).thenReturn(ingredient)
         `when`(repository.findActor(7L)).thenReturn(
             Person().apply { id = 7L; role = Role(roleName = "EMPLOYEE") }
         )
+        return ingredient
     }
 
     class RecordingTransactionManager : AbstractPlatformTransactionManager() {
@@ -347,10 +354,14 @@ class IngredientStockHistoryModuleTest {
         @Bean
         fun recordingTransactionManager(): RecordingTransactionManager = RecordingTransactionManager()
 
+        // Plain field, not a @Bean: a bean wrapping this mock would be AOP-proxied
+        // for IngredientMovementService.record's MANDATORY transaction, breaking stubbing/verify.
+        val movementService: IngredientMovementService = mock(IngredientMovementService::class.java)
+
         @Bean
         fun ingredientStockHistoryRecorder(
             repository: IngredientStockUpdateRepository
-        ): IngredientStockHistoryRecorder = IngredientStockHistoryRecorderService(repository)
+        ): IngredientStockHistoryRecorder = IngredientStockHistoryRecorderService(repository, movementService)
     }
 }
 

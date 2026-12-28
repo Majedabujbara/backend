@@ -3,13 +3,18 @@ package com.university.backend.ingredient
 import jakarta.validation.constraints.DecimalMin
 import jakarta.validation.constraints.Digits
 import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.math.BigDecimal
 import java.time.LocalDateTime
 
 data class CreateIngredientRequest(
     @field:NotBlank(message = "Ingredient name cannot be empty")
-    @field:Size(max = 120, message = "Ingredient name must not exceed 120 characters")
+    @field:Size(min = 2, max = 120, message = "Ingredient name must be between 2 and 120 characters")
+    @field:Pattern(
+        regexp = "^[A-Za-z\\u0600-\\u06FF0-9]+(?: [A-Za-z\\u0600-\\u06FF0-9]+)*$",
+        message = "Ingredient name must contain letters and numbers only, with a single space between words"
+    )
     val name: String,
 
     @field:DecimalMin(value = "0", message = "Buy price must not be negative")
@@ -25,7 +30,11 @@ data class CreateIngredientRequest(
 
 data class UpdateIngredientRequest(
     @field:NotBlank(message = "Ingredient name cannot be empty")
-    @field:Size(max = 120, message = "Ingredient name must not exceed 120 characters")
+    @field:Size(min = 2, max = 120, message = "Ingredient name must be between 2 and 120 characters")
+    @field:Pattern(
+        regexp = "^[A-Za-z\\u0600-\\u06FF0-9]+(?: [A-Za-z\\u0600-\\u06FF0-9]+)*$",
+        message = "Ingredient name must contain letters and numbers only, with a single space between words"
+    )
     val name: String,
 
     @field:DecimalMin(value = "0", message = "Buy price must not be negative")

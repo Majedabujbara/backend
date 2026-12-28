@@ -92,10 +92,21 @@ class AdminIngredientService(
 
         val previous = ingredient.stockQuantity
         val newQuantity = previous + quantityToAdd
+        if (newQuantity > MAX_STOCK_QUANTITY) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Central stock quantity cannot exceed $MAX_STOCK_QUANTITY"
+            )
+        }
         ingredient.stockQuantity = newQuantity
         movementService.record(
             IngredientMovementType.CENTRAL_ADJUSTMENT, ingredient, null, previous, newQuantity, currentUserProvider.userId
         )
+    }
+
+    private companion object {
+        // NUMERIC(14, 3): 11 integer digits and 3 decimal places
+        val MAX_STOCK_QUANTITY = BigDecimal("99999999999.999")
     }
 
     private fun isBaseUnitLocked(ingredientId: Int): Boolean =

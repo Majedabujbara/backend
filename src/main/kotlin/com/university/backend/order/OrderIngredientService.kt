@@ -9,6 +9,7 @@ import com.university.backend.ingredient.IngredientStockUpdateRepository
 import com.university.backend.ingredient.ItemIngredient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
+import org.slf4j.LoggerFactory
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -74,15 +75,34 @@ class OrderIngredientService(
             val balance = balances[deduction.ingredient.id]
                 ?: throw IllegalStateException("No cafeteria balance for ingredient ${deduction.ingredient.id}")
             val previousQuantity = balance.quantity
-            balance.quantity += deduction.unit.convertTo(
+            val restored = deduction.unit.convertTo(
                 deduction.previousQuantity - deduction.newQuantity,
                 balance.ingredient.baseUnit
             )
+            // Clamp at the column ceiling instead of blocking the cancellation:
+            // the excess is discarded and recorded explicitly on the restore movement.
+            val newQuantity = minOf(previousQuantity + restored, MAX_STOCK_QUANTITY)
+            val discarded = previousQuantity + restored - newQuantity
+            if (discarded > BigDecimal.ZERO) {
+                log.warn(
+                    "Discarding {} {} of {} on order cancellation restore: cafeteria stock ceiling reached",
+                    discarded, balance.ingredient.baseUnit, balance.ingredient.name
+                )
+            }
+            balance.quantity = newQuantity
             movementService.record(
                 IngredientMovementType.ORDER_CANCEL_RESTORE, balance.ingredient, order.cafeteria,
-                previousQuantity, balance.quantity, requireNotNull(order.customer.id), order
+                previousQuantity, balance.quantity, requireNotNull(order.customer.id), order,
+                discarded
             )
         }
+    }
+
+    private companion object {
+        // NUMERIC(14, 3): 11 integer digits and 3 decimal places
+        val MAX_STOCK_QUANTITY = BigDecimal("99999999999.999")
+
+        val log = LoggerFactory.getLogger(OrderIngredientService::class.java)
     }
 
     private fun lockBalances(order: Order, ingredientIds: Collection<Int>): Map<Int?, CafeteriaIngredient> =

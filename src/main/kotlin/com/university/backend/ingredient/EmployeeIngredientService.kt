@@ -7,6 +7,7 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.time.LocalDateTime
 
 @Service
@@ -76,8 +77,15 @@ class EmployeeIngredientService(
 
         val centralPrevious = central.stockQuantity
         val localPrevious = local.quantity
+        val newLocalQuantity = localPrevious + request.quantity
+        if (newLocalQuantity > MAX_STOCK_QUANTITY) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Cafeteria stock quantity cannot exceed $MAX_STOCK_QUANTITY"
+            )
+        }
         central.stockQuantity = centralPrevious - request.quantity
-        local.quantity = localPrevious + request.quantity
+        local.quantity = newLocalQuantity
         local.active = true
         local.deletedAt = null
         cafeteriaIngredientRepository.save(local)
@@ -146,6 +154,11 @@ class EmployeeIngredientService(
         if (currentUserProvider.requireCafeteriaId() != cafeteriaId) {
             throw AccessDeniedException("You can only manage your own cafeteria")
         }
+    }
+
+    private companion object {
+        // NUMERIC(14, 3): 11 integer digits and 3 decimal places
+        val MAX_STOCK_QUANTITY = BigDecimal("99999999999.999")
     }
 
     private fun findCentralForUpdate(ingredientId: Int): Ingredient =
