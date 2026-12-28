@@ -5,11 +5,11 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
-import java.time.LocalDateTime
 
 @Service
 class IngredientStockHistoryRecorderService(
-    private val ingredientStockUpdateRepository: IngredientStockUpdateRepository
+    private val ingredientStockUpdateRepository: IngredientStockUpdateRepository,
+    private val movementService: IngredientMovementService
 ) : IngredientStockHistoryRecorder {
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -45,16 +45,20 @@ class IngredientStockHistoryRecorderService(
                 ?: throw IllegalArgumentException("Cafeteria not found: $it")
         }
 
-        ingredientStockUpdateRepository.save(IngredientStockUpdate().apply {
-            this.ingredient = ingredient
-            this.employee = actor
-            this.cafeteria = cafeteria
-            this.movementType = movementType.toMovementType()
-            this.previousQuantity = previousQuantity
-            this.newQuantity = newQuantity
-            this.unit = unit
-            this.updatedAt = LocalDateTime.now()
-        })
+        require(unit == ingredient.baseUnit) {
+            "Quantity unit must match the ingredient base unit"
+        }
+
+        // Single write path: IngredientMovementService.record() persists the movement
+        // (with the ingredient's base unit) inside the caller's transaction.
+        movementService.record(
+            movementType.toMovementType(),
+            ingredient,
+            cafeteria,
+            previousQuantity,
+            newQuantity,
+            actorId
+        )
     }
 
     private fun validateQuantity(label: String, quantity: BigDecimal) {

@@ -14,6 +14,7 @@ data class IngredientMovementResponse(
     val previousQuantity: BigDecimal,
     val newQuantity: BigDecimal,
     val changedQuantity: BigDecimal,
+    val discardedQuantity: BigDecimal,
     val unit: IngredientUnit,
     // An admin, an employee, or the customer who placed the order
     val performedByUserId: Long,
@@ -32,6 +33,7 @@ data class IngredientMovementResponse(
             previousQuantity = movement.previousQuantity,
             newQuantity = movement.newQuantity,
             changedQuantity = movement.newQuantity - movement.previousQuantity,
+            discardedQuantity = movement.discardedQuantity,
             unit = movement.unit,
             performedByUserId = requireNotNull(movement.employee.id),
             performedByName = movement.employee.fullName,

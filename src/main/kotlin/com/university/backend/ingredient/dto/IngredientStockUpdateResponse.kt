@@ -16,7 +16,8 @@ data class IngredientStockUpdateResponse(
     val actorId: Long,
     val actorName: String,
     val cafeteriaId: Int?,
-    val updatedAt: LocalDateTime
+    val updatedAt: LocalDateTime,
+    val discardedQuantity: BigDecimal
 ) {
     companion object {
         fun from(update: IngredientStockUpdate) = IngredientStockUpdateResponse(
@@ -30,7 +31,8 @@ data class IngredientStockUpdateResponse(
             actorId = requireNotNull(update.employee.id),
             actorName = update.employee.fullName,
             cafeteriaId = update.cafeteria?.cafeteriaId,
-            updatedAt = update.updatedAt
+            updatedAt = update.updatedAt,
+            discardedQuantity = update.discardedQuantity
         )
     }
 }
